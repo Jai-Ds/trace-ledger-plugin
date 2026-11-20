@@ -1,0 +1,1096 @@
+<title>Trace Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a run debugger — summary strip, flow map of the run, two charts, cost map, then tables. Everything clicks through to one detail drawer. */
+:root {
+  --bg: #f4f6f8; --surface: #ffffff; --surface-2: #eef1f4; --ink: #16202a; --muted: #5b6774; --line: #dde2e7;
+  --accent: #0f7584; --accent-soft: rgba(15,117,132,.12);
+  --money: #a8620a; --money-soft: rgba(168,98,10,.16);
+  --crit: #b3312b; --crit-soft: rgba(179,49,43,.10);
+  --helper: #6a4fb3; --helper-soft: rgba(106,79,179,.12);
+  --c-read: #0f7584; --c-write: #2b5fd9; --c-skill: #4f7a12; --c-file: #b0306f; --c-shell: #6b6560; --c-web: #2f8f6b; --c-meta: #9aa3ad; --c-you: #3d4752;
+  --cat-1: #0f7584; --cat-2: #2b5fd9; --cat-3: #b0306f; --cat-4: #4f7a12; --cat-5: #c27b12; --cat-6: #7a8794; --cat-base: #c9d0d7; --cat-reply: #d9b47a;
+  --font-text: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1318; --surface: #151c23; --surface-2: #1b242d; --ink: #e5eaef; --muted: #95a1ad; --line: #27323d;
+    --accent: #45b8c7; --accent-soft: rgba(69,184,199,.16); --money: #e3a443; --money-soft: rgba(227,164,67,.18);
+    --crit: #ef6b63; --crit-soft: rgba(239,107,99,.14); --helper: #a68df0; --helper-soft: rgba(166,141,240,.16);
+    --c-read: #45b8c7; --c-write: #6f97f5; --c-skill: #92c24e; --c-file: #e46aa6; --c-shell: #a8a29e; --c-web: #5cc79c; --c-meta: #6b7682; --c-you: #c5ced8;
+    --cat-1: #45b8c7; --cat-2: #6f97f5; --cat-3: #e46aa6; --cat-4: #92c24e; --cat-5: #e3a443; --cat-6: #8995a1; --cat-base: #3a4652; --cat-reply: #8a6a3a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1318; --surface: #151c23; --surface-2: #1b242d; --ink: #e5eaef; --muted: #95a1ad; --line: #27323d;
+  --accent: #45b8c7; --accent-soft: rgba(69,184,199,.16); --money: #e3a443; --money-soft: rgba(227,164,67,.18);
+  --crit: #ef6b63; --crit-soft: rgba(239,107,99,.14); --helper: #a68df0; --helper-soft: rgba(166,141,240,.16);
+  --c-read: #45b8c7; --c-write: #6f97f5; --c-skill: #92c24e; --c-file: #e46aa6; --c-shell: #a8a29e; --c-web: #5cc79c; --c-meta: #6b7682; --c-you: #c5ced8;
+  --cat-1: #45b8c7; --cat-2: #6f97f5; --cat-3: #e46aa6; --cat-4: #92c24e; --cat-5: #e3a443; --cat-6: #8995a1; --cat-base: #3a4652; --cat-reply: #8a6a3a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-text); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 56px; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0; font-weight: 600; text-wrap: balance; }
+h3 { font-size: 13px; margin: 0; font-weight: 600; }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 7px 12px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.cur { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg { border: 0; background: none; padding: 7px 11px; font-weight: 600; color: var(--muted); }
+.seg[aria-pressed="true"] { background: var(--money); color: var(--surface); }
+.seg.theme[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.fx { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.fx input { width: 84px; border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 3px 6px; font-family: var(--font-mono); }
+.fx .warn { color: var(--crit); font-weight: 600; }
+.live { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.live select { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 5px 8px; max-width: 100%; min-width: 0; flex: 1 1 320px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-meta); display: inline-block; }
+.dot.on { background: #2c9a5b; box-shadow: 0 0 0 3px rgba(44,154,91,.2); }
+
+.drop { border: 1.5px dashed var(--line); border-radius: 8px; padding: 12px 16px; background: var(--surface); }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop p { margin: 0; }
+.banner { border-radius: 6px; padding: 8px 12px; background: var(--money-soft); font-size: 13px; overflow-wrap: anywhere; }
+.banner[data-kind="error"] { background: var(--crit-soft); }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tile .v { font-family: var(--font-mono); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile .s { font-size: 12px; color: var(--muted); }
+.tile.money .v { color: var(--money); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+@media (max-width: 520px) { .two { grid-template-columns: 1fr; } }
+.svgbox { overflow-x: auto; }
+svg text { font-family: var(--font-text); }
+svg .hit { cursor: pointer; }
+svg .hit:hover { opacity: .8; }
+
+/* flow */
+.flow { display: grid; grid-template-columns: 150px minmax(0, 1fr); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.flow-labels { border-right: 1px solid var(--line); background: var(--surface-2); }
+.flow-labels div { height: 58px; display: flex; flex-direction: column; justify-content: center; padding: 0 10px; border-bottom: 1px solid var(--line); font-size: 12.5px; overflow: hidden; }
+.flow-labels div:first-child { height: 30px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.flow-labels .who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-labels .sub { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-scroll { overflow-x: auto; }
+@media (max-width: 520px) { .flow { grid-template-columns: 96px minmax(0,1fr); } }
+
+/* steps */
+.steps { display: flex; flex-direction: column; gap: 8px; }
+.step-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.step-call { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; background: var(--surface); flex-wrap: wrap; }
+.step-call .n { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-family: var(--font-mono); background: var(--surface); cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.chip .d { width: 8px; height: 8px; border-radius: 50%; }
+.chip.err { border-color: var(--crit); color: var(--crit); }
+.chip.retry::after { content: "retry"; font-size: 10px; background: var(--money-soft); color: var(--money); border-radius: 4px; padding: 0 4px; font-family: var(--font-text); }
+.helper-box { border: 1.5px solid var(--helper); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; background: var(--helper-soft); }
+.arrow { color: var(--muted); font-size: 12px; }
+
+/* tabs and tables */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.tab { border: 0; background: none; padding: 8px 12px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.toolbar label { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); min-width: 0; max-width: 100%; }
+.toolbar select, .toolbar input[type="search"] { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 5px 8px; min-width: 0; max-width: 100%; }
+#f-prompt { width: 240px; }
+.table-box { overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 6px 9px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; vertical-align: top; }
+th { background: var(--surface-2); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; position: sticky; top: 0; z-index: 1; }
+td.num, th.num { text-align: right; }
+tr.click { cursor: pointer; }
+tr.click:hover td, tr.sel td { background: var(--accent-soft); }
+tr.sep td { background: var(--surface-2); white-space: normal; font-size: 12.5px; }
+tr.sep.compact td { background: var(--crit-soft); }
+.pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: var(--surface-2); color: var(--muted); }
+.pill.main { background: var(--accent-soft); color: var(--accent); }
+.pill.helper { background: var(--helper-soft); color: var(--helper); }
+.pill.crit { background: var(--crit-soft); color: var(--crit); }
+.costbar { display: inline-block; height: 6px; background: var(--money); border-radius: 3px; vertical-align: middle; margin-left: 6px; opacity: .75; }
+.tools-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+
+.hot { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.hot-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hot-card ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; font-family: var(--font-mono); }
+.split { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--surface-2); }
+.split span { display: block; height: 100%; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12.5px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+pre.code { margin: 4px 0 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; }
+.note { font-size: 12.5px; color: var(--muted); max-width: 76ch; margin: 0; }
+
+/* drawer */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100%); background: var(--surface); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(0,0,0,.12); z-index: 20; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.drawer-body { padding: 14px 16px; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+.cost-split { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--surface-2); }
+.cost-split span { height: 100%; }
+.tool-block { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+
+details.pricing summary { cursor: pointer; font-weight: 600; }
+.price-table input { width: 80px; border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 3px 5px; font-family: var(--font-mono); text-align: right; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+@media (max-width: 520px) { .tile .v { font-size: 17px; } h1 { font-size: 18px; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Trace Ledger</h1>
+      <span class="muted small">See how a Claude Code session ran: every step, every helper, every tool, and what each one cost.</span>
+    </div>
+    <div class="actions">
+      <div class="cur" role="group" aria-label="Show costs in">
+        <button type="button" class="seg" data-cur="USD" aria-pressed="true">$ USD</button>
+        <button type="button" class="seg" data-cur="INR" aria-pressed="false">₹ INR</button>
+      </div>
+      <span class="fx" id="fx-note"></span>
+      <div class="cur" role="group" aria-label="Theme">
+        <button type="button" class="seg theme" data-theme-choice="auto" aria-pressed="true" title="Follow your computer's setting">Auto</button>
+        <button type="button" class="seg theme" data-theme-choice="light" aria-pressed="false">Light</button>
+        <button type="button" class="seg theme" data-theme-choice="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button class="btn" id="btn-sample" type="button">Load sample run</button>
+      <button class="btn" id="btn-copy" type="button">Copy calls as CSV</button>
+      <label class="btn primary" for="file-input" style="display:inline-flex;align-items:center;gap:6px;">Open .jsonl files
+        <input id="file-input" type="file" accept=".jsonl,.json,.txt" multiple hidden>
+      </label>
+    </div>
+  </header>
+
+  <section class="live" id="live" hidden aria-label="Sessions on this computer">
+    <span class="dot" id="live-dot"></span>
+    <strong>Sessions on this computer</strong>
+    <select id="live-select" aria-label="Choose a session"></select>
+    <label class="small" for="live-auto" style="display:flex;gap:6px;align-items:center;"><input id="live-auto" type="checkbox" checked> Follow live (refresh every 5 s)</label>
+    <button class="btn" id="live-refresh" type="button">Refresh list</button>
+  </section>
+
+  <section class="drop" id="drop" aria-label="Drop transcript files">
+    <p><strong>Drop session files here</strong> <span class="muted">from <span class="mono">~/.claude/projects/&lt;folder&gt;/</span>, plus any helper files in <span class="mono">&lt;session-id&gt;/subagents/</span>. Read in this browser only; nothing is uploaded. To skip this step, run the local helper (see the setup notes).</span></p>
+  </section>
+
+  <div id="status" class="banner" hidden></div>
+
+  <section class="tiles" id="tiles" aria-label="Session summary"></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Run flow</h2>
+      <div class="legend" id="flow-legend"></div>
+    </div>
+    <div class="flow">
+      <div class="flow-labels" id="flow-labels"></div>
+      <div class="flow-scroll"><svg id="flow" role="img" aria-label="Run flow"></svg></div>
+    </div>
+    <p class="note">Each dot is one model call; bigger dots cost more. The coloured squares under a dot are the tools it called. Purple arcs show work handed to a helper and its report coming back. A red ring marks a call that rebuilt the cache. Gaps longer than 5 minutes are marked on the top axis.</p>
+  </section>
+
+  <div class="two">
+    <section class="panel">
+      <div class="panel-head"><h2>Cost of each call</h2></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--accent)"></span>Re-reading</span>
+        <span><span class="sw" style="background:var(--crit)"></span>Cache writes</span>
+        <span><span class="sw" style="background:var(--c-meta)"></span>Fresh input</span>
+        <span><span class="sw" style="background:var(--money)"></span>Output</span>
+        <span><span class="sw" style="background:var(--ink)"></span>Running total</span>
+      </div>
+      <div class="svgbox"><svg id="costchart" viewBox="0 0 640 260" role="img" aria-label="Cost per call"></svg></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>What fills the main conversation</h2></div>
+      <div class="legend" id="comp-legend"></div>
+      <div class="svgbox"><svg id="compchart" viewBox="0 0 640 260" role="img" aria-label="Conversation composition"></svg></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Cost by message</h2>
+      <div class="legend" id="tree-legend"></div>
+    </div>
+    <div class="svgbox"><svg id="treemap" viewBox="0 0 1000 300" role="img" aria-label="Cost by message"></svg></div>
+    <div id="step-panel" class="steps"></div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="timeline" aria-selected="true">Timeline</button>
+      <button class="tab" role="tab" data-tab="prompts" aria-selected="false">Per message</button>
+      <button class="tab" role="tab" data-tab="tools" aria-selected="false">Tools</button>
+      <button class="tab" role="tab" data-tab="agents" aria-selected="false">Main vs helpers</button>
+      <button class="tab" role="tab" data-tab="hot" aria-selected="false">Where the money went</button>
+    </div>
+
+    <div data-view="timeline">
+      <div class="toolbar">
+        <label for="f-agent">Who <select id="f-agent"><option value="all">Everyone</option></select></label>
+        <label for="f-prompt">Message <select id="f-prompt"><option value="all">All</option></select></label>
+        <label for="f-search">Tool or text <input id="f-search" type="search" placeholder="e.g. query_data"></label>
+        <label for="f-min">Min cost <select id="f-min"><option value="0">Any</option><option value="0.01">≥ $0.01</option><option value="0.05">≥ $0.05</option><option value="0.25">≥ $0.25</option><option value="1">≥ $1</option></select></label>
+      </div>
+      <div class="table-box" style="margin-top:10px;max-height:620px;">
+        <table id="t-timeline"><thead><tr>
+          <th class="num">#</th><th>Time</th><th class="num">Gap</th><th>Who</th><th>Model</th>
+          <th class="num">Context</th><th class="num">Cache read</th><th class="num">Cache write</th><th class="num">Fresh in</th>
+          <th class="num">Output</th><th class="num">Cost</th><th>Tools called</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div data-view="prompts" hidden>
+      <p class="note">Click a row to see its steps above, under "Cost by message".</p>
+      <div class="table-box" style="margin-top:8px"><table id="t-prompts"><thead><tr>
+        <th class="num">#</th><th>Your message</th><th class="num">Loops</th><th class="num">Helper loops</th><th class="num">Reads</th><th class="num">Changes</th>
+        <th class="num">Errors</th><th class="num">Peak context</th><th class="num">Duration</th><th class="num">Cost</th><th class="num">Share</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div data-view="tools" hidden>
+      <h3>Which tools ran for which message</h3>
+      <div class="svgbox"><svg id="heatmap" role="img" aria-label="Tool use by message"></svg></div>
+      <div class="table-box" style="margin-top:10px"><table id="t-tools"><thead><tr>
+        <th>Tool</th><th>Kind</th><th>Source</th><th class="num">Calls</th><th class="num">Errors</th><th class="num">Result size (≈ tokens)</th><th class="num">Largest</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div data-view="agents" hidden>
+      <div class="table-box"><table id="t-agents"><thead><tr>
+        <th>Who</th><th>Models</th><th class="num">Calls</th><th class="num">Tool calls</th><th class="num">Peak context</th>
+        <th class="num">Tokens read</th><th class="num">Output</th><th class="num">Cost</th><th class="num">Share</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div data-view="hot" hidden><div class="hot" id="hot"></div></div>
+  </section>
+
+  <section class="panel">
+    <details class="pricing">
+      <summary>Prices used (USD per million tokens, list price; edit to match your contract)</summary>
+      <p class="note" style="margin-top:8px">Cache writes cost 1.25× input for the 5-minute cache and 2× for the 1-hour cache. Output includes thinking.</p>
+      <div class="table-box" style="margin-top:8px"><table class="price-table" id="t-prices"><thead><tr>
+        <th>Model</th><th>Matches ids containing</th><th class="num">Input</th><th class="num">Cache read</th><th class="num">Output</th>
+      </tr></thead><tbody></tbody></table></div>
+      <label class="small muted" for="ttl" style="display:flex;gap:6px;align-items:center;margin-top:8px;">When a log does not say which cache was used, assume
+        <select id="ttl"><option value="5m">5-minute cache</option><option value="1h">1-hour cache</option></select></label>
+    </details>
+    <p class="note">Claude Code writes one log line per content block, so one model call can appear on several lines. Each call is counted once. Totals are estimates from list prices.</p>
+  </section>
+</div>
+
+<aside class="drawer" id="drawer" hidden aria-label="Step details">
+  <div class="drawer-head"><h2 id="drawer-title">Step</h2><button class="btn" id="drawer-close" type="button">Close</button></div>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
+
+<script>
+(() => {
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ---------- prices ---------- */
+const DEFAULT_PRICES = [
+  { name: 'Fable 5.2', match: 'fable-5-2', inp: 8, read: 0.20, out: 40 },
+  { name: 'Fable 5.1', match: 'fable-5-1', inp: 10, read: 1.00, out: 50 },
+  { name: 'Fable 5', match: 'fable-5', inp: 10, read: 1.00, out: 50 },
+  { name: 'Mythos 5.2', match: 'mythos-5-2', inp: 8, read: 0.20, out: 40 },
+  { name: 'Opus 5.5', match: 'opus-5-5', inp: 4, read: 0.20, out: 20 },
+  { name: 'Opus 5', match: 'opus-5', inp: 5, read: 0.50, out: 25 },
+  { name: 'Opus 4.x', match: 'opus-4', inp: 5, read: 0.50, out: 25 },
+  { name: 'Sonnet 5.5', match: 'sonnet-5-5', inp: 2, read: 0.10, out: 10 },
+  { name: 'Sonnet 5', match: 'sonnet-5', inp: 2, read: 0.20, out: 10 },
+  { name: 'Sonnet 4.x', match: 'sonnet-4', inp: 3, read: 0.30, out: 15 },
+  { name: 'Haiku 5.5', match: 'haiku-5-5', inp: 0.10, read: 0.01, out: 0.50, longInp: 0.50, longOut: 2.50 },
+  { name: 'Haiku 4.5', match: 'haiku-4', inp: 1, read: 0.10, out: 5 },
+  { name: 'Unknown model', match: '*', inp: 3, read: 0.30, out: 15 },
+];
+const PRICES = DEFAULT_PRICES.map(p => ({ ...p }));
+let defaultTTL = '5m';
+const priceFor = model => { const m = String(model || '').toLowerCase(); return PRICES.find(p => p.match !== '*' && m.includes(p.match)) || PRICES[PRICES.length - 1]; };
+function costOf(c) {
+  const p = priceFor(c.model), long = p.longInp && c.context > 100000;
+  const inp = long ? p.longInp : p.inp, out = long ? p.longOut : p.out, read = long ? p.read * (p.longInp / p.inp) : p.read;
+  let cw5 = c.cw5, cw1h = c.cw1h;
+  if (cw5 == null && cw1h == null) { if (defaultTTL === '1h') { cw1h = c.cacheWrite; cw5 = 0; } else { cw5 = c.cacheWrite; cw1h = 0; } }
+  const mult = c.speed === 'fast' ? 2 : 1;
+  const parts = { read: c.cacheRead * read / 1e6 * mult, write: ((cw5 || 0) * inp * 1.25 + (cw1h || 0) * inp * 2) / 1e6 * mult, fresh: c.freshIn * inp / 1e6 * mult, out: c.output * out / 1e6 * mult };
+  return { total: parts.read + parts.write + parts.fresh + parts.out, parts };
+}
+
+/* ---------- tool kinds ---------- */
+const KINDS = {
+  read: { label: 'Read or query', color: 'var(--c-read)' },
+  write: { label: 'Make changes', color: 'var(--c-write)' },
+  destructive: { label: 'Delete or reset', color: 'var(--crit)' },
+  helper: { label: 'Hand to a helper', color: 'var(--helper)' },
+  skill: { label: 'Load a skill', color: 'var(--c-skill)' },
+  file: { label: 'Edit files', color: 'var(--c-file)' },
+  shell: { label: 'Shell command', color: 'var(--c-shell)' },
+  web: { label: 'Web', color: 'var(--c-web)' },
+  meta: { label: 'Find tools, other', color: 'var(--c-meta)' },
+};
+const DESTRUCTIVE = /^(delete|remove|reset|restore|commit|restart|drop|purge)_/;
+const WRITE = /^(create|update|set|assign|share|bulk|load|upload|run|attach|add|bind|make|manage|apply|save|repair|execute|publish|import|rename|move|replace)_/;
+function toolSource(name) {
+  const m = /^mcp__(.+?)__(.+)$/.exec(name || '');
+  if (!m) return { server: 'Claude Code', short: name || '?' };
+  return { server: m[1].replace(/^plugin_/, '').replace(/_/g, ' '), short: m[2] };
+}
+function kindOf(name) {
+  const { server, short } = toolSource(name);
+  if (server === 'Claude Code') {
+    if (name === 'Agent' || name === 'Task') return 'helper';
+    if (['Read', 'Grep', 'Glob', 'LS'].includes(name)) return 'read';
+    if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(name)) return 'file';
+    if (/^(Bash|BashOutput|KillShell|KillBash)$/.test(name)) return 'shell';
+    if (/^Web(Fetch|Search)$/.test(name)) return 'web';
+    if (name === 'Skill') return 'skill';
+    return 'meta';
+  }
+  const s = short.toLowerCase();
+  if (DESTRUCTIVE.test(s)) return 'destructive';
+  if (WRITE.test(s)) return 'write';
+  if (/^(web_search|web_fetch)$/.test(s)) return 'web';
+  return 'read';
+}
+
+/* ---------- parsing ---------- */
+function textOf(content) {
+  if (content == null) return '';
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map(b => !b ? '' : typeof b === 'string' ? b : b.type === 'text' ? (b.text || '') : b.type === 'image' ? '[image]' : b.type === 'tool_result' ? textOf(b.content) : '').join('\n');
+  if (typeof content === 'object' && content.text) return content.text;
+  return '';
+}
+
+function parseFiles(files) {
+  const records = []; let bad = 0;
+  files.forEach((f, fi) => {
+    const agentFile = /(^|[\\/])agent-[^\\/]*\.jsonl$/i.test(f.name) || /subagents/i.test(f.name) ? f.name : null;
+    f.text.split(/\r?\n/).forEach((line, li) => {
+      if (!line.trim()) return;
+      try { const r = JSON.parse(line); r.__agentFile = agentFile; r.__i = records.length; records.push(r); } catch { bad++; }
+    });
+  });
+  const agentKey = r => r.agentId ? 'helper:' + r.agentId : r.__agentFile ? 'helper:' + r.__agentFile.replace(/^.*[\\/]/, '').replace(/\.jsonl$/i, '') : r.isSidechain ? 'helper:' + (r.sessionId || 'side') : 'main';
+  const calls = new Map(), order = [], results = new Map(), briefs = new Map(), spawns = [];
+  let ccCost = null;
+  for (const r of records) {
+    const t = r.type;
+    if (t === 'cost-state' && typeof r.totalCostUSD === 'number') { ccCost = r.totalCostUSD; continue; }
+    const ag = agentKey(r), ts = r.timestamp ? Date.parse(r.timestamp) : NaN;
+    if (t === 'assistant' && r.message && typeof r.message === 'object') {
+      const m = r.message, id = m.id || r.requestId || r.uuid;
+      let c = calls.get(id);
+      if (!c) {
+        const u = m.usage || {}, cc = u.cache_creation || null;
+        c = { kind: 'call', id, agent: ag, ts, model: m.model || r.requestedModel || '', freshIn: u.input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0,
+          cw5: cc && cc.ephemeral_5m_input_tokens != null ? cc.ephemeral_5m_input_tokens : null, cw1h: cc && cc.ephemeral_1h_input_tokens != null ? cc.ephemeral_1h_input_tokens : null,
+          output: u.output_tokens || 0, thinking: (u.output_tokens_details && u.output_tokens_details.thinking_tokens) || 0, speed: u.speed || 'standard', stop: m.stop_reason || '', effort: r.effort || '', tools: [], text: '', lines: 0 };
+        c.context = c.freshIn + c.cacheRead + c.cacheWrite;
+        calls.set(id, c); order.push(c);
+      }
+      c.lines++;
+      if (m.stop_reason) c.stop = m.stop_reason;
+      for (const b of (Array.isArray(m.content) ? m.content : [])) {
+        if (!b) continue;
+        if (b.type === 'text' && b.text) c.text += (c.text ? '\n' : '') + b.text;
+        else if ((b.type === 'tool_use' || b.type === 'server_tool_use') && !c.tools.some(x => x.id === b.id)) {
+          c.tools.push({ id: b.id, name: b.name, input: b.input, kind: kindOf(b.name) });
+          if (ag === 'main' && (b.name === 'Agent' || b.name === 'Task') && b.input) spawns.push({ input: b.input, call: c, toolId: b.id });
+        }
+      }
+      continue;
+    }
+    if (t === 'user' && r.message) {
+      const content = r.message.content;
+      if (Array.isArray(content) && content.some(b => b && b.type === 'tool_result')) {
+        for (const b of content) if (b && b.type === 'tool_result') { const tx = textOf(b.content); results.set(b.tool_use_id, { chars: tx.length, isError: !!b.is_error, text: tx }); }
+        continue;
+      }
+      if (r.isCompactSummary) { order.push({ kind: 'compact', ts, agent: ag, note: 'Conversation replaced by a summary' }); continue; }
+      if (r.isMeta) continue;
+      const tx = textOf(content).trim();
+      if (!tx) continue;
+      if (ag !== 'main') { if (!briefs.has(ag)) { briefs.set(ag, tx); order.push({ kind: 'brief', ts, agent: ag, text: tx }); } continue; }
+      order.push({ kind: 'prompt', ts, agent: ag, text: tx });
+      continue;
+    }
+    if (t === 'system' && (r.subtype === 'compact_boundary' || r.compactMetadata)) { const md = r.compactMetadata || {}; order.push({ kind: 'compact', ts, agent: ag, trigger: md.trigger || '', preTokens: md.preTokens || null, note: 'Compaction' }); continue; }
+    if (t === 'summary' && r.summary) order.push({ kind: 'compact', ts, agent: ag, note: 'Summary: ' + String(r.summary).slice(0, 140) });
+  }
+  // helper names + spawning call
+  const names = new Map(), spawnedBy = new Map();
+  for (const [ag, brief] of briefs) {
+    const hit = spawns.find(s => s.input.prompt && (brief.startsWith(String(s.input.prompt).slice(0, 160)) || String(s.input.prompt).startsWith(brief.slice(0, 160))));
+    if (hit) { names.set(ag, (hit.input.subagent_type || 'helper') + (hit.input.description ? ' · ' + hit.input.description : '')); spawnedBy.set(ag, hit.call); hit.helper = ag; }
+  }
+  let hi = 0;
+  const label = ag => ag === 'main' ? 'Main' : (names.has(ag) ? names.get(ag) : (names.set(ag, 'Helper ' + (++hi)), names.get(ag)));
+  for (const ev of order) if (ev.kind === 'call') for (const tl of ev.tools) { const res = results.get(tl.id); tl.resultChars = res ? res.chars : null; tl.isError = res ? res.isError : false; tl.resultText = res ? res.text : ''; }
+  const evs = order.map((e, i) => ({ e, i })).sort((a, b) => { const ta = Number.isFinite(a.e.ts) ? a.e.ts : null, tb = Number.isFinite(b.e.ts) ? b.e.ts : null; if (ta != null && tb != null && ta !== tb) return ta - tb; return a.i - b.i; }).map(x => x.e);
+  const last = new Map(); let n = 0, pi = 0;
+  for (const ev of evs) {
+    ev.who = label(ev.agent);
+    if (ev.kind === 'prompt') { ev.pn = ++pi; continue; }
+    if (ev.kind !== 'call') continue;
+    ev.n = ++n; ev.prompt = pi;
+    const prev = last.get(ev.agent);
+    ev.gap = prev && Number.isFinite(prev.ts) && Number.isFinite(ev.ts) ? ev.ts - prev.ts : null;
+    ev.cacheRebuild = ev.cacheWrite > 10000 && ev.cacheWrite > 0.5 * ev.context;
+    last.set(ev.agent, ev);
+  }
+  // retries: same tool name right after an error in the same agent
+  const lastTool = new Map();
+  for (const ev of evs) if (ev.kind === 'call') for (const tl of ev.tools) { const p = lastTool.get(ev.agent); tl.retry = !!(p && p.isError && p.name === tl.name); lastTool.set(ev.agent, tl); }
+  const helpers = [...new Set(evs.filter(e => e.kind === 'call' && e.agent !== 'main').map(e => e.agent))].map(ag => ({ key: ag, who: label(ag), spawnedBy: spawnedBy.get(ag) || null }));
+  return { events: evs, calls: evs.filter(e => e.kind === 'call'), prompts: evs.filter(e => e.kind === 'prompt'), helpers, bad, dupLines: [...calls.values()].reduce((s, c) => s + c.lines - 1, 0), ccCost, records: records.length };
+}
+
+/* ---------- formatting ---------- */
+const fmtInt = n => n == null ? '—' : Math.round(n).toLocaleString('en-US');
+const fmtK = n => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + 'k' : String(Math.round(n));
+/* currency: every money figure goes through fmtUSD, so the toggle changes the whole page */
+let CUR = 'USD';
+const FX = { rate: null, source: '', asOf: '', live: false, manual: false };
+const curFactor = () => (CUR === 'INR' && FX.rate ? FX.rate : 1);
+const fmtUSD = n => {
+  if (n == null) return '—';
+  if (CUR === 'INR' && FX.rate) {
+    const v = n * FX.rate;
+    return v === 0 ? '₹0' : v >= 100 ? '₹' + Math.round(v).toLocaleString('en-IN') : v >= 1 ? '₹' + v.toFixed(2) : v >= 0.01 ? '₹' + v.toFixed(3) : '₹' + v.toFixed(4);
+  }
+  return n === 0 ? '$0' : n >= 100 ? '$' + n.toFixed(0) : n >= 1 ? '$' + n.toFixed(2) : n >= 0.01 ? '$' + n.toFixed(3) : '$' + n.toFixed(4);
+};
+const fmtDur = ms => { if (ms == null || !Number.isFinite(ms)) return '—'; const s = Math.round(ms / 1000); if (s < 60) return s + 's'; const m = Math.floor(s / 60); if (m < 60) return m + 'm ' + String(s % 60).padStart(2, '0') + 's'; const h = Math.floor(m / 60); return h + 'h ' + String(m % 60).padStart(2, '0') + 'm'; };
+const fmtGap = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
+const fmtTime = ts => Number.isFinite(ts) ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+const shortModel = m => String(m || '?').replace(/^claude-/, '').replace(/-\d{8}$/, '');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clip = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; };
+const $ = s => document.querySelector(s);
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+const tip = s => `<title>${esc(s)}</title>`;
+
+/* ---------- state ---------- */
+let DATA = null, selectedCall = null, selectedPrompt = null;
+const byN = n => DATA.calls.find(c => c.n === n);
+
+function compute() {
+  for (const c of DATA.calls) { const r = costOf(c); c.cost = r.total; c.parts = r.parts; }
+  DATA.total = DATA.calls.reduce((s, c) => s + c.cost, 0);
+}
+function renderAll() {
+  compute();
+  renderTiles(); renderFlow(); renderCostChart(); renderComposition(); renderTreemap(); renderSteps();
+  renderFilters(); renderTimeline(); renderPrompts(); renderTools(); renderAgents(); renderHot();
+  if (selectedCall && byN(selectedCall)) openDrawer(selectedCall, true);
+}
+
+/* ---------- tiles ---------- */
+function renderTiles() {
+  const cs = DATA.calls, tools = cs.flatMap(c => c.tools);
+  const peak = cs.reduce((m, c) => Math.max(m, c.context), 0), read = cs.reduce((s, c) => s + c.cacheRead, 0), allIn = cs.reduce((s, c) => s + c.context, 0);
+  const ts = DATA.events.map(e => e.ts).filter(Number.isFinite), span = ts.length ? Math.max(...ts) - Math.min(...ts) : null;
+  const writes = tools.filter(t => t.kind === 'write' || t.kind === 'destructive').length, errors = tools.filter(t => t.isError).length;
+  const rebuild = cs.filter(c => c.cacheRebuild).reduce((s, c) => s + c.parts.write, 0);
+  const tiles = [
+    ['Estimated cost', fmtUSD(DATA.total), DATA.ccCost != null ? 'Claude Code’s last recorded figure: ' + fmtUSD(DATA.ccCost) : 'list prices', 'money'],
+    ['Model calls', fmtInt(cs.length), DATA.prompts.length ? (cs.length / DATA.prompts.length).toFixed(1) + ' loops per message' : ''],
+    ['Tool calls', fmtInt(tools.length), writes + ' made changes · ' + errors + ' errors'],
+    ['Helpers', fmtInt(DATA.helpers.length), cs.filter(c => c.agent !== 'main').length + ' helper calls'],
+    ['Tokens read', fmtK(allIn), allIn ? Math.round(read / allIn * 100) + '% from cache' : ''],
+    ['Peak context', fmtK(peak), 'largest single call'],
+    ['Cache rebuilds', fmtUSD(rebuild), DATA.total ? Math.round(rebuild / DATA.total * 100) + '% of cost' : ''],
+    ['Wall time', fmtDur(span), DATA.events.filter(e => e.kind === 'compact').length + ' compactions'],
+  ];
+  $('#tiles').innerHTML = tiles.map(([k, v, s, cls]) => `<div class="tile ${cls || ''}"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span><span class="s">${esc(s)}</span></div>`).join('');
+}
+
+/* ---------- run flow ---------- */
+function renderFlow() {
+  const cs = DATA.calls, lanes = [{ key: 'you', who: 'You', sub: DATA.prompts.length + ' messages' }, { key: 'main', who: 'Main', sub: [...new Set(cs.filter(c => c.agent === 'main').map(c => shortModel(c.model)))].join(', ') }];
+  DATA.helpers.forEach(h => { const hc = cs.filter(c => c.agent === h.key); lanes.push({ key: h.key, who: h.who, sub: hc.length + ' calls · ' + [...new Set(hc.map(c => shortModel(c.model)))].join(', ') }); });
+  const laneY = new Map(lanes.map((l, i) => [l.key, 30 + i * 58]));
+  $('#flow-labels').innerHTML = `<div>Lane</div>` + lanes.map(l => `<div title="${esc(l.who)}"><span class="who" style="color:${l.key === 'you' ? 'var(--c-you)' : l.key === 'main' ? 'var(--accent)' : 'var(--helper)'}">${esc(l.who)}</span><span class="sub">${esc(l.sub)}</span></div>`).join('');
+  // x positions with breaks for long pauses
+  const xs = new Map(); let x = 24, prevTs = null; const breaks = [];
+  const step = cs.length > 300 ? 12 : cs.length > 120 ? 18 : 30;
+  for (const c of cs) {
+    if (prevTs != null && Number.isFinite(c.ts) && c.ts - prevTs > 5 * 60 * 1000) { breaks.push({ x: x + 6, gap: c.ts - prevTs }); x += 26; }
+    xs.set(c.n, x); x += step; if (Number.isFinite(c.ts)) prevTs = c.ts;
+  }
+  const W = Math.max(x + 24, ($('.flow-scroll').clientWidth || 800)), H = 30 + lanes.length * 58;
+  const svg = $('#flow'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  const maxCost = Math.max(1e-9, ...cs.map(c => c.cost));
+  const r = c => 3.5 + Math.sqrt(c.cost / maxCost) * (step > 20 ? 10 : 7);
+  let g = `<defs><marker id="fl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--helper)"/></marker></defs>`;
+  lanes.forEach((l, i) => { g += `<line x1="0" x2="${W}" y1="${30 + (i + 1) * 58}" y2="${30 + (i + 1) * 58}" stroke="var(--line)"/>`; });
+  g += `<line x1="0" x2="${W}" y1="30" y2="30" stroke="var(--line)"/>`;
+  // axis ticks
+  const every = Math.max(1, Math.ceil(cs.length / Math.max(1, Math.floor(W / 90))));
+  cs.forEach((c, i) => { if (i % every === 0) g += `<text x="${xs.get(c.n)}" y="19" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="var(--font-mono)">#${c.n}</text>`; });
+  breaks.forEach(b => { g += `<rect x="${b.x - 7}" y="4" width="16" height="${H - 4}" fill="var(--surface-2)" opacity=".7"/><text x="${b.x + 1}" y="19" text-anchor="middle" font-size="10" fill="var(--crit)" font-weight="600">${esc(fmtGap(b.gap))}</text>${''}`; });
+  // compactions
+  let lastN = 0;
+  for (const ev of DATA.events) { if (ev.kind === 'call') lastN = ev.n; if (ev.kind === 'compact') { const xx = (xs.get(lastN) || 24) + step / 2; g += `<line x1="${xx}" x2="${xx}" y1="30" y2="${H}" stroke="var(--crit)" stroke-dasharray="4 3" stroke-width="1.5">${tip((ev.note || 'Compaction') + (ev.preTokens ? ' · ' + fmtInt(ev.preTokens) + ' tokens before' : ''))}</line>`; } }
+  // sequence lines per lane
+  for (const l of lanes.slice(1)) {
+    const pts = cs.filter(c => c.agent === l.key).map(c => `${xs.get(c.n)},${laneY.get(l.key) + 20}`);
+    if (pts.length > 1) g += `<polyline points="${pts.join(' ')}" fill="none" stroke="${l.key === 'main' ? 'var(--accent)' : 'var(--helper)'}" stroke-opacity=".35" stroke-width="1.5"/>`;
+  }
+  // helper arcs
+  for (const h of DATA.helpers) {
+    const hc = cs.filter(c => c.agent === h.key); if (!hc.length) continue;
+    const first = hc[0], lastH = hc[hc.length - 1], yH = laneY.get(h.key) + 20, yM = laneY.get('main') + 20;
+    const from = h.spawnedBy || [...cs].reverse().find(c => c.agent === 'main' && c.n < first.n);
+    if (from) { const x1 = xs.get(from.n), x2 = xs.get(first.n); g += `<path d="M${x1} ${yM + 6} C ${x1} ${(yM + yH) / 2}, ${x2} ${(yM + yH) / 2}, ${x2} ${yH - 8}" fill="none" stroke="var(--helper)" stroke-width="1.5" stroke-opacity=".7" marker-end="url(#fl-arrow)">${tip('Handed to ' + h.who)}</path>`; }
+    const back = cs.find(c => c.agent === 'main' && c.n > lastH.n);
+    if (back) { const x1 = xs.get(lastH.n), x2 = xs.get(back.n); g += `<path d="M${x1} ${yH - 8} C ${x1} ${(yM + yH) / 2}, ${x2} ${(yM + yH) / 2}, ${x2} ${yM + 8}" fill="none" stroke="var(--helper)" stroke-width="1.5" stroke-dasharray="4 3" stroke-opacity=".7" marker-end="url(#fl-arrow)">${tip(h.who + ' reports back')}</path>`; }
+  }
+  // prompts on the You lane
+  const yYou = laneY.get('you') + 24;
+  for (const p of DATA.prompts) {
+    const next = cs.find(c => c.prompt === p.pn); if (!next) continue;
+    const xx = xs.get(next.n);
+    g += `<g class="hit" data-prompt="${p.pn}"><rect x="${xx - 14}" y="${yYou - 11}" width="28" height="20" rx="5" fill="var(--c-you)"/><text x="${xx}" y="${yYou + 3}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--surface)">M${p.pn}</text>${tip('Message ' + p.pn + ': ' + clip(p.text, 300))}</g>`;
+    g += `<line x1="${xx}" x2="${xx}" y1="${yYou + 10}" y2="${laneY.get('main') + 8}" stroke="var(--c-you)" stroke-opacity=".35" stroke-dasharray="2 3"/>`;
+  }
+  // call nodes + tool squares
+  for (const c of cs) {
+    const xx = xs.get(c.n), yy = laneY.get(c.agent === 'main' ? 'main' : c.agent) + 20, rr = r(c);
+    const fill = c.agent === 'main' ? 'var(--accent)' : 'var(--helper)';
+    g += `<g class="hit" data-call="${c.n}">`;
+    if (c.cacheRebuild) g += `<circle cx="${xx}" cy="${yy}" r="${rr + 3.5}" fill="none" stroke="var(--crit)" stroke-width="2"/>`;
+    g += `<circle cx="${xx}" cy="${yy}" r="${rr}" fill="${fill}" fill-opacity="${selectedCall === c.n ? 1 : .8}" stroke="${selectedCall === c.n ? 'var(--ink)' : 'none'}" stroke-width="2"/>`;
+    const sq = Math.min(c.tools.length, 4);
+    for (let i = 0; i < sq; i++) { const t = c.tools[i]; g += `<rect x="${xx - 4}" y="${yy + rr + 3 + i * 7}" width="8" height="6" rx="1.5" fill="${KINDS[t.kind].color}" stroke="${t.isError ? 'var(--crit)' : 'none'}" stroke-width="1.5"/>`; }
+    if (c.tools.length > 4) g += `<text x="${xx}" y="${yy + rr + 3 + 4 * 7 + 7}" text-anchor="middle" font-size="9" fill="var(--muted)">+${c.tools.length - 4}</text>`;
+    g += tip(`#${c.n} ${c.who} · ${shortModel(c.model)}\n${fmtUSD(c.cost)} · read ${fmtInt(c.context)} tokens${c.cacheRebuild ? '\nCache rebuilt' : ''}${c.tools.length ? '\n' + c.tools.map(t => '• ' + toolSource(t.name).short + (t.isError ? ' (error)' : '')).join('\n') : '\n(thinking and writing, no tools)'}`) + `</g>`;
+  }
+  svg.innerHTML = g;
+  svg.querySelectorAll('[data-call]').forEach(el => el.addEventListener('click', () => openDrawer(+el.dataset.call)));
+  svg.querySelectorAll('[data-prompt]').forEach(el => el.addEventListener('click', () => selectPrompt(+el.dataset.prompt, true)));
+  const used = new Set(cs.flatMap(c => c.tools.map(t => t.kind)));
+  $('#flow-legend').innerHTML = Object.entries(KINDS).filter(([k]) => used.has(k)).map(([, v]) => `<span><span class="sw" style="background:${v.color}"></span>${esc(v.label)}</span>`).join('') + `<span><span class="sw" style="background:none;border:2px solid var(--crit);border-radius:50%"></span>Cache rebuilt</span>`;
+}
+
+/* ---------- cost chart ---------- */
+function renderCostChart() {
+  const cs = DATA.calls, svg = $('#costchart'), W = 640, H = 260, L = 50, R = 54, T = 12, B = 26, iw = W - L - R, ih = H - T - B;
+  const kf = curFactor(), maxC = niceMax(Math.max(...cs.map(c => c.cost)) * kf) / kf, maxT = niceMax(DATA.total * kf) / kf, bw = iw / cs.length;
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const y = T + ih * i / 4; g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)" font-family="var(--font-mono)">${fmtUSD(maxC * (4 - i) / 4)}</text><text x="${W - R + 6}" y="${y + 4}" font-size="10.5" fill="var(--muted)" font-family="var(--font-mono)">${fmtUSD(maxT * (4 - i) / 4)}</text>`; }
+  const order = [['read', 'var(--accent)'], ['write', 'var(--crit)'], ['fresh', 'var(--c-meta)'], ['out', 'var(--money)']];
+  cs.forEach((c, i) => {
+    let y = T + ih; const x0 = L + i * bw + bw * 0.12, w = Math.max(1, bw * 0.76);
+    g += `<g class="hit" data-call="${c.n}">`;
+    for (const [k, col] of order) { const h = c.parts[k] / maxC * ih; if (h <= 0) continue; y -= h; g += `<rect x="${x0}" y="${y}" width="${w}" height="${h}" fill="${col}" opacity="${c.agent === 'main' ? .8 : .5}"/>`; }
+    g += `<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${ih}" fill="transparent"/>${tip(`#${c.n} ${c.who}: ${fmtUSD(c.cost)}\nRe-reading ${fmtUSD(c.parts.read)} · cache writes ${fmtUSD(c.parts.write)}\nFresh input ${fmtUSD(c.parts.fresh)} · output ${fmtUSD(c.parts.out)}`)}</g>`;
+  });
+  let run = 0; const pts = cs.map((c, i) => { run += c.cost; return `${L + i * bw + bw / 2},${T + ih - run / maxT * ih}`; });
+  g += `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-opacity=".8"/>`;
+  const stepX = Math.max(1, Math.ceil(cs.length / 8));
+  cs.forEach((c, i) => { if (i % stepX === 0) g += `<text x="${L + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="var(--font-mono)">#${c.n}</text>`; });
+  svg.innerHTML = g;
+  svg.querySelectorAll('[data-call]').forEach(el => el.addEventListener('click', () => openDrawer(+el.dataset.call)));
+}
+
+/* ---------- composition ---------- */
+function renderComposition() {
+  const mains = DATA.calls.filter(c => c.agent === 'main');
+  const svg = $('#compchart'), W = 640, H = 260, L = 50, R = 14, T = 12, B = 26, iw = W - L - R, ih = H - T - B;
+  if (mains.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-size="13" fill="var(--muted)">Not enough main calls to chart.</text>`; $('#comp-legend').innerHTML = ''; return; }
+  // top tools by result volume
+  const vol = new Map();
+  for (const c of mains) for (const t of c.tools) if (t.kind !== 'helper' && t.resultChars) { const s = toolSource(t.name).short; vol.set(s, (vol.get(s) || 0) + t.resultChars); }
+  const topTools = [...vol.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(e => e[0]);
+  const cats = [{ k: 'base', label: 'Start: instructions, tools, plugin', color: 'var(--cat-base)' }, { k: 'you', label: 'Your messages', color: 'var(--c-you)' }, { k: 'reply', label: "Claude's replies and thinking", color: 'var(--cat-reply)' }, { k: 'helper', label: 'Helper reports', color: 'var(--helper)' }]
+    .concat(topTools.map((t, i) => ({ k: 't:' + t, label: t + ' results', color: `var(--cat-${i + 1})` }))).concat([{ k: 'other', label: 'Other tool results', color: 'var(--cat-6)' }]);
+  const rows = []; let acc = null, base = 0, pendingOut = 0, pendingTools = [];
+  const evIdx = new Map(DATA.events.map((e, i) => [e, i]));
+  let lastMainIdx = -1;
+  for (const c of mains) {
+    const idx = evIdx.get(c);
+    const between = DATA.events.slice(lastMainIdx + 1, idx);
+    const compacted = between.some(e => e.kind === 'compact');
+    if (acc == null || compacted) { acc = {}; cats.forEach(x => acc[x.k] = 0); base = c.context; pendingOut = 0; pendingTools = []; }
+    else {
+      acc.reply += pendingOut;
+      for (const t of pendingTools) { const tok = (t.resultChars || 0) / 4; const s = toolSource(t.name).short; const key = t.kind === 'helper' ? 'helper' : topTools.includes(s) ? 't:' + s : 'other'; acc[key] += tok; }
+      for (const e of between) if (e.kind === 'prompt') acc.you += e.text.length / 4;
+    }
+    const est = Object.values(acc).reduce((s, v) => s + v, 0) + base;
+    const row = { c, vals: {} };
+    if (est <= c.context) { cats.forEach(x => row.vals[x.k] = x.k === 'base' ? base + (c.context - est) : acc[x.k]); }
+    else { const f = (c.context - base) / Math.max(1, est - base); cats.forEach(x => row.vals[x.k] = x.k === 'base' ? base : acc[x.k] * Math.max(0, f)); }
+    rows.push(row);
+    pendingOut = c.output; pendingTools = c.tools; lastMainIdx = idx;
+  }
+  const maxY = niceMax(Math.max(...mains.map(c => c.context)));
+  const xAt = i => L + (rows.length === 1 ? iw / 2 : i / (rows.length - 1) * iw), yAt = v => T + ih - v / maxY * ih;
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const y = T + ih * i / 4; g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)" font-family="var(--font-mono)">${fmtK(maxY * (4 - i) / 4)}</text>`; }
+  const cum = rows.map(() => 0);
+  for (const cat of cats) {
+    const top = rows.map((r, i) => cum[i] + r.vals[cat.k]);
+    if (top.every((v, i) => v === cum[i])) continue;
+    const up = rows.map((r, i) => `${xAt(i)},${yAt(top[i])}`), down = rows.map((r, i) => `${xAt(i)},${yAt(cum[i])}`).reverse();
+    g += `<polygon points="${up.concat(down).join(' ')}" fill="${cat.color}" fill-opacity=".85" stroke="none">${tip(cat.label)}</polygon>`;
+    top.forEach((v, i) => cum[i] = v);
+  }
+  // hover columns
+  rows.forEach((r, i) => {
+    const x0 = i === 0 ? L : (xAt(i - 1) + xAt(i)) / 2, x1 = i === rows.length - 1 ? W - R : (xAt(i) + xAt(i + 1)) / 2;
+    const lines = cats.filter(k => r.vals[k.k] > 0).map(k => `${k.label}: ${fmtK(r.vals[k.k])}`).join('\n');
+    g += `<rect class="hit" data-call="${r.c.n}" x="${x0}" y="${T}" width="${Math.max(1, x1 - x0)}" height="${ih}" fill="transparent">${tip(`#${r.c.n} · read ${fmtInt(r.c.context)} tokens (estimated split)\n${lines}`)}</rect>`;
+  });
+  const stepX = Math.max(1, Math.ceil(rows.length / 8));
+  rows.forEach((r, i) => { if (i % stepX === 0) g += `<text x="${xAt(i)}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="var(--font-mono)">#${r.c.n}</text>`; });
+  svg.innerHTML = g;
+  svg.querySelectorAll('[data-call]').forEach(el => el.addEventListener('click', () => openDrawer(+el.dataset.call)));
+  $('#comp-legend').innerHTML = cats.filter(k => rows.some(r => r.vals[k.k] > 0)).map(k => `<span><span class="sw" style="background:${k.color}"></span>${esc(k.label)}</span>`).join('');
+}
+
+/* ---------- treemap ---------- */
+function squarify(items, x, y, w, h) {
+  const out = []; const total = items.reduce((s, i) => s + i.v, 0); if (total <= 0 || w <= 0 || h <= 0) return out;
+  const scale = (w * h) / total; let rest = items.map(i => ({ ...i, a: i.v * scale })).filter(i => i.a > 0);
+  while (rest.length) {
+    const side = Math.min(w, h); let row = [], best = Infinity, i = 0;
+    while (i < rest.length) {
+      const trial = row.concat(rest[i]), s = trial.reduce((a, b) => a + b.a, 0), mx = Math.max(...trial.map(t => t.a)), mn = Math.min(...trial.map(t => t.a));
+      const worst = Math.max(side * side * mx / (s * s), (s * s) / (side * side * mn));
+      if (worst > best) break; best = worst; row = trial; i++;
+    }
+    const s = row.reduce((a, b) => a + b.a, 0);
+    if (w >= h) { const rw = s / h; let yy = y; for (const r of row) { const rh = r.a / rw; out.push({ ...r, x, y: yy, w: rw, h: rh }); yy += rh; } x += rw; w -= rw; }
+    else { const rh = s / w; let xx = x; for (const r of row) { const rw = r.a / rh; out.push({ ...r, x: xx, y, w: rw, h: rh }); xx += rw; } y += rh; h -= rh; }
+    rest = rest.slice(row.length);
+  }
+  return out;
+}
+const TREE_CATS = { think: { label: 'Thinking and writing', color: 'var(--cat-reply)' }, helper: { label: 'Helpers', color: 'var(--helper)' } };
+function catCosts(calls) {
+  const m = new Map(); const add = (k, v) => m.set(k, (m.get(k) || 0) + v);
+  for (const c of calls) {
+    if (c.agent !== 'main') { add('helper', c.cost); continue; }
+    if (!c.tools.length) { add('think', c.cost); continue; }
+    const share = c.cost / c.tools.length; for (const t of c.tools) add(t.kind, share);
+  }
+  return m;
+}
+const catMeta = k => TREE_CATS[k] || KINDS[k] || { label: k, color: 'var(--c-meta)' };
+function renderTreemap() {
+  const svg = $('#treemap'), W = 1000, H = 300;
+  const groups = new Map(); for (const c of DATA.calls) { if (!groups.has(c.prompt)) groups.set(c.prompt, []); groups.get(c.prompt).push(c); }
+  const items = [...groups.entries()].map(([pn, calls]) => ({ pn, calls, v: calls.reduce((s, c) => s + c.cost, 0) })).filter(i => i.v > 0).sort((a, b) => b.v - a.v);
+  const rects = squarify(items, 0, 0, W, H);
+  let g = ''; const used = new Set();
+  for (const r of rects) {
+    const sel = selectedPrompt === r.pn, p = DATA.prompts.find(x => x.pn === r.pn);
+    g += `<g class="hit" data-prompt="${r.pn}">`;
+    const pad = 2, head = r.h > 34 && r.w > 60 ? 16 : 0;
+    const inner = squarify([...catCosts(r.calls).entries()].map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v), r.x + pad, r.y + pad + head, r.w - pad * 2, r.h - pad * 2 - head);
+    g += `<rect x="${r.x + .5}" y="${r.y + .5}" width="${Math.max(0, r.w - 1)}" height="${Math.max(0, r.h - 1)}" fill="var(--surface-2)" stroke="${sel ? 'var(--ink)' : 'var(--surface)'}" stroke-width="${sel ? 2.5 : 1}"/>`;
+    for (const q of inner) { used.add(q.k); g += `<rect x="${q.x}" y="${q.y}" width="${Math.max(0, q.w - .5)}" height="${Math.max(0, q.h - .5)}" fill="${catMeta(q.k).color}" fill-opacity=".78"/>`; }
+    const lbl = (r.pn ? 'M' + r.pn : 'Start') + ' · ' + fmtUSD(r.v);
+    if (head) g += `<text x="${r.x + 6}" y="${r.y + 14}" font-size="11.5" font-weight="600" fill="var(--ink)">${esc(clip(lbl, Math.floor(r.w / 7)))}</text>`;
+    else if (r.w > 40 && r.h > 14) g += `<text x="${r.x + 4}" y="${r.y + 12}" font-size="10" font-weight="600" fill="var(--ink)">${esc(r.pn ? 'M' + r.pn : 'S')}</text>`;
+    g += tip(`${r.pn ? 'Message ' + r.pn : 'Before your first message'} · ${fmtUSD(r.v)} (${Math.round(r.v / DATA.total * 100)}%)\n${p ? clip(p.text, 200) + '\n' : ''}` + [...catCosts(r.calls).entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${catMeta(k).label}: ${fmtUSD(v)}`).join('\n')) + `</g>`;
+  }
+  svg.innerHTML = g;
+  svg.querySelectorAll('[data-prompt]').forEach(el => el.addEventListener('click', () => selectPrompt(+el.dataset.prompt)));
+  $('#tree-legend').innerHTML = [...used].map(k => `<span><span class="sw" style="background:${catMeta(k).color}"></span>${esc(catMeta(k).label)}</span>`).join('');
+}
+
+/* ---------- step strip ---------- */
+function selectPrompt(pn, scroll) {
+  selectedPrompt = pn; renderTreemap(); renderSteps();
+  if (scroll) $('#treemap').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+function chipHTML(c, t) {
+  return `<span class="chip ${t.isError ? 'err' : ''} ${t.retry ? 'retry' : ''}" role="button" tabindex="0" data-call="${c.n}" title="${esc(KINDS[t.kind].label + (t.resultChars != null ? ' · result ≈ ' + fmtInt(t.resultChars / 4) + ' tokens' : ''))}"><span class="d" style="background:${KINDS[t.kind].color}"></span>${esc(toolSource(t.name).short)}</span>`;
+}
+function callHTML(c) {
+  const inner = c.tools.length ? c.tools.map(t => chipHTML(c, t)).join('') : `<span class="chip" role="button" tabindex="0" data-call="${c.n}"><span class="d" style="background:var(--cat-reply)"></span>${c.stop === 'end_turn' ? 'answer' : 'thinks'}</span>`;
+  return `<span class="step-call"><span class="n">#${c.n} ${fmtUSD(c.cost)}</span>${inner}</span>`;
+}
+function renderSteps() {
+  const box = $('#step-panel');
+  if (selectedPrompt == null) {
+    const top = [...new Map(DATA.calls.map(c => [c.prompt, 0]))].length;
+    box.innerHTML = `<p class="note">Click a block above (or an M on the run flow) to see how that message was carried out, step by step.${top ? '' : ''}</p>`; return;
+  }
+  const p = DATA.prompts.find(x => x.pn === selectedPrompt), cs = DATA.calls.filter(c => c.prompt === selectedPrompt);
+  const cost = cs.reduce((s, c) => s + c.cost, 0), tools = cs.flatMap(c => c.tools);
+  let html = `<div><h3>${selectedPrompt ? 'Message ' + selectedPrompt : 'Before your first message'} · ${fmtUSD(cost)} · ${cs.length} loops · ${tools.length} tool calls${tools.some(t => t.isError) ? ' · ' + tools.filter(t => t.isError).length + ' errors' : ''}</h3>${p ? `<p class="note" style="margin-top:4px">${esc(clip(p.text, 400))}</p>` : ''}</div><div class="step-row">`;
+  // group consecutive helper calls into a box
+  let i = 0, first = true;
+  while (i < cs.length) {
+    if (!first) html += `<span class="arrow">→</span>`; first = false;
+    const c = cs[i];
+    if (c.agent !== 'main') {
+      const ag = c.agent, grp = []; while (i < cs.length && cs[i].agent === ag) grp.push(cs[i++]);
+      html += `<div class="helper-box"><span class="small" style="color:var(--helper);font-weight:600">${esc(grp[0].who)} · ${grp.length} calls · ${fmtUSD(grp.reduce((s, x) => s + x.cost, 0))}</span><div class="step-row">${grp.map(callHTML).join('<span class="arrow">→</span>')}</div></div>`;
+    } else { html += callHTML(c); i++; }
+  }
+  html += `</div>`;
+  box.innerHTML = html;
+  box.querySelectorAll('[data-call]').forEach(el => { const go = () => openDrawer(+el.dataset.call); el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
+}
+
+/* ---------- drawer ---------- */
+function openDrawer(n, quiet) {
+  const c = byN(n); if (!c) return;
+  selectedCall = n;
+  const p = c.parts, tot = c.cost || 1e-12;
+  $('#drawer-title').textContent = `Call #${c.n} · ${c.who}`;
+  const prompt = DATA.prompts.find(x => x.pn === c.prompt);
+  const tools = c.tools.map(t => {
+    let inp = ''; try { inp = JSON.stringify(t.input, null, 2); } catch { inp = String(t.input); }
+    const src = toolSource(t.name);
+    return `<div class="tool-block"><div><span class="chip" style="cursor:default"><span class="d" style="background:${KINDS[t.kind].color}"></span>${esc(src.short)}</span> <span class="muted small">${esc(src.server)} · ${esc(KINDS[t.kind].label)}</span> ${t.isError ? '<span class="pill crit">error</span>' : ''} ${t.retry ? '<span class="pill">retry</span>' : ''}</div>
+      <div class="small muted">Result: ${t.resultChars == null ? 'not in these files' : fmtInt(t.resultChars) + ' characters (≈ ' + fmtInt(t.resultChars / 4) + ' tokens), re-read on every later call'}</div>
+      <details><summary class="small">Input</summary><pre class="code">${esc(clip(inp, 3000))}</pre></details>
+      ${t.resultText ? `<details><summary class="small">Result</summary><pre class="code">${esc(clip(t.resultText, 2500))}</pre></details>` : ''}</div>`;
+  }).join('');
+  $('#drawer-body').innerHTML = `
+    <div><div class="cost-split">${[['read', 'var(--accent)'], ['write', 'var(--crit)'], ['fresh', 'var(--c-meta)'], ['out', 'var(--money)']].map(([k, col]) => `<span style="width:${p[k] / tot * 100}%;background:${col}" title="${k}"></span>`).join('')}</div></div>
+    <dl class="kv">
+      <dt>Cost</dt><dd><strong>${fmtUSD(c.cost)}</strong> (${DATA.total ? (c.cost / DATA.total * 100).toFixed(1) : 0}% of session)</dd>
+      <dt>Model</dt><dd>${esc(c.model)}${c.effort ? ' · effort ' + esc(c.effort) : ''}${c.speed === 'fast' ? ' · fast' : ''}</dd>
+      <dt>Time</dt><dd>${esc(fmtTime(c.ts))}${c.gap != null ? ' · ' + fmtDur(c.gap) + ' after the previous call' : ''}</dd>
+      <dt>Read in total</dt><dd>${fmtInt(c.context)} tokens</dd>
+      <dt>Re-read from cache</dt><dd>${fmtInt(c.cacheRead)} → ${fmtUSD(p.read)}</dd>
+      <dt>Written to cache</dt><dd>${fmtInt(c.cacheWrite)}${c.cw1h ? ' (1-hour)' : c.cw5 ? ' (5-minute)' : ''} → ${fmtUSD(p.write)}${c.cacheRebuild ? ' <span class="pill crit">cache rebuilt</span>' : ''}</dd>
+      <dt>Fresh input</dt><dd>${fmtInt(c.freshIn)} → ${fmtUSD(p.fresh)}</dd>
+      <dt>Output</dt><dd>${fmtInt(c.output)}${c.thinking ? ' (' + fmtInt(c.thinking) + ' thinking)' : ''} → ${fmtUSD(p.out)}</dd>
+      <dt>Ended because</dt><dd>${esc(c.stop || '—')}</dd>
+      <dt>Message</dt><dd>${c.prompt ? 'M' + c.prompt : 'before first message'}</dd>
+    </dl>
+    ${prompt ? `<div><div class="small muted">Your message</div><pre class="code">${esc(clip(prompt.text, 800))}</pre></div>` : ''}
+    ${c.text ? `<div><div class="small muted">What Claude wrote</div><pre class="code">${esc(clip(c.text, 2000))}</pre></div>` : ''}
+    ${tools ? `<div style="display:flex;flex-direction:column;gap:8px"><div class="small muted">Tools called (${c.tools.length})</div>${tools}</div>` : '<p class="note">No tools on this call: Claude was thinking or writing.</p>'}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="d-prev" type="button">← Previous call</button><button class="btn" id="d-next" type="button">Next call →</button></div>`;
+  $('#drawer').hidden = false;
+  $('#d-prev').addEventListener('click', () => { const i = DATA.calls.indexOf(c); if (i > 0) openDrawer(DATA.calls[i - 1].n); });
+  $('#d-next').addEventListener('click', () => { const i = DATA.calls.indexOf(c); if (i < DATA.calls.length - 1) openDrawer(DATA.calls[i + 1].n); });
+  if (!quiet) { renderFlow(); document.querySelectorAll('#t-timeline tr.click').forEach(tr => tr.classList.toggle('sel', +tr.dataset.n === n)); }
+}
+function closeDrawer() { $('#drawer').hidden = true; selectedCall = null; renderFlow(); document.querySelectorAll('#t-timeline tr.sel').forEach(tr => tr.classList.remove('sel')); }
+$('#drawer-close').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#drawer').hidden) closeDrawer(); });
+
+/* ---------- tables ---------- */
+function renderFilters() {
+  const a = $('#f-agent'), cur = a.value;
+  a.innerHTML = `<option value="all">Everyone</option>` + [...new Map(DATA.calls.map(c => [c.agent, c.who]))].map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
+  if ([...a.options].some(o => o.value === cur)) a.value = cur;
+  const p = $('#f-prompt'), curP = p.value;
+  p.innerHTML = `<option value="all">All</option>` + DATA.prompts.map(x => `<option value="${x.pn}">M${x.pn} · ${esc(clip(x.text, 40))}</option>`).join('');
+  if ([...p.options].some(o => o.value === curP)) p.value = curP;
+}
+function passes(c) {
+  const ag = $('#f-agent').value, pr = $('#f-prompt').value, q = $('#f-search').value.trim().toLowerCase(), min = +$('#f-min').value;
+  if (ag !== 'all' && c.agent !== ag) return false;
+  if (pr !== 'all' && c.prompt !== +pr) return false;
+  if (c.cost < min) return false;
+  if (q && !(c.tools.map(t => t.name).join(' ') + ' ' + c.text + ' ' + c.who + ' ' + c.model).toLowerCase().includes(q)) return false;
+  return true;
+}
+function renderTimeline() {
+  const maxC = Math.max(1e-9, ...DATA.calls.map(c => c.cost));
+  const filtered = $('#f-agent').value !== 'all' || $('#f-prompt').value !== 'all' || $('#f-search').value.trim() || +$('#f-min').value > 0;
+  let html = '';
+  for (const ev of DATA.events) {
+    if (ev.kind === 'prompt') { if (!filtered || $('#f-prompt').value === String(ev.pn)) html += `<tr class="sep"><td colspan="12"><strong>You · M${ev.pn}</strong> <span class="muted">${esc(fmtTime(ev.ts))}</span> · ${esc(clip(ev.text, 300))}</td></tr>`; }
+    else if (ev.kind === 'brief') { if (!filtered) html += `<tr class="sep"><td colspan="12"><span class="pill helper">${esc(ev.who)}</span> brief: <span class="muted">${esc(clip(ev.text, 260))}</span></td></tr>`; }
+    else if (ev.kind === 'compact') { if (!filtered) html += `<tr class="sep compact"><td colspan="12"><strong>Compaction</strong> ${ev.preTokens ? '· ' + fmtInt(ev.preTokens) + ' tokens before' : ''} <span class="muted">${esc(ev.note || '')}</span></td></tr>`; }
+    else if (ev.kind === 'call' && passes(ev)) {
+      const names = ev.tools.map(t => toolSource(t.name).short);
+      html += `<tr class="click ${selectedCall === ev.n ? 'sel' : ''}" data-n="${ev.n}" tabindex="0"><td class="num">${ev.n}</td><td class="mono">${esc(fmtTime(ev.ts))}</td><td class="num">${ev.gap != null ? esc(fmtDur(ev.gap)) : '—'}</td>
+        <td><span class="pill ${ev.agent === 'main' ? 'main' : 'helper'}">${esc(clip(ev.who, 30))}</span></td><td class="mono">${esc(shortModel(ev.model))}</td>
+        <td class="num">${fmtInt(ev.context)}</td><td class="num">${fmtInt(ev.cacheRead)}</td><td class="num">${fmtInt(ev.cacheWrite)}${ev.cacheRebuild ? ' <span class="pill crit">rebuilt</span>' : ''}</td><td class="num">${fmtInt(ev.freshIn)}</td>
+        <td class="num">${fmtInt(ev.output)}</td><td class="num">${fmtUSD(ev.cost)}<span class="costbar" style="width:${Math.max(2, ev.cost / maxC * 44)}px"></span></td>
+        <td class="tools-cell mono" title="${esc(names.join(', '))}">${names.length ? ev.tools.map(t => `<span class="sw" style="background:${KINDS[t.kind].color};${t.isError ? 'outline:1.5px solid var(--crit)' : ''}"></span>`).join('') + esc(clip(names.join(', '), 48)) : '<span class="muted">—</span>'}</td></tr>`;
+    }
+  }
+  const body = $('#t-timeline tbody');
+  body.innerHTML = html || `<tr><td colspan="12" class="muted">No calls match these filters.</td></tr>`;
+  body.querySelectorAll('tr.click').forEach(tr => { const go = () => openDrawer(+tr.dataset.n); tr.addEventListener('click', go); tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); });
+}
+function renderPrompts() {
+  const groups = new Map(); for (const c of DATA.calls) { if (!groups.has(c.prompt)) groups.set(c.prompt, []); groups.get(c.prompt).push(c); }
+  const rows = []; if (groups.get(0)) rows.push({ pn: 0, text: '(before your first message)', ts0: null });
+  DATA.prompts.forEach(p => rows.push({ pn: p.pn, text: p.text, ts0: p.ts }));
+  $('#t-prompts tbody').innerHTML = rows.map(r => {
+    const cs = groups.get(r.pn) || [], tools = cs.flatMap(c => c.tools), cost = cs.reduce((s, c) => s + c.cost, 0), lastTs = cs.length ? cs[cs.length - 1].ts : null;
+    return `<tr class="click" data-p="${r.pn}"><td class="num">${r.pn || '—'}</td><td style="white-space:normal;min-width:240px">${esc(clip(r.text, 160))}</td>
+      <td class="num">${cs.filter(c => c.agent === 'main').length}</td><td class="num">${cs.filter(c => c.agent !== 'main').length}</td>
+      <td class="num">${tools.filter(t => t.kind === 'read').length}</td><td class="num">${tools.filter(t => t.kind === 'write' || t.kind === 'destructive').length}</td>
+      <td class="num">${tools.filter(t => t.isError).length || ''}</td><td class="num">${fmtInt(cs.reduce((m, c) => Math.max(m, c.context), 0))}</td>
+      <td class="num">${fmtDur(r.ts0 != null && lastTs != null ? lastTs - r.ts0 : null)}</td><td class="num">${fmtUSD(cost)}</td><td class="num">${DATA.total ? Math.round(cost / DATA.total * 100) : 0}%</td></tr>`;
+  }).join('');
+  $('#t-prompts tbody').querySelectorAll('tr.click').forEach(tr => tr.addEventListener('click', () => selectPrompt(+tr.dataset.p, true)));
+}
+function renderTools() {
+  const m = new Map();
+  for (const c of DATA.calls) for (const t of c.tools) {
+    const k = t.name; if (!m.has(k)) m.set(k, { name: k, short: toolSource(k).short, server: toolSource(k).server, kind: t.kind, calls: 0, errors: 0, chars: 0, max: 0, byP: new Map() });
+    const x = m.get(k); x.calls++; if (t.isError) x.errors++; if (t.resultChars != null) { x.chars += t.resultChars; x.max = Math.max(x.max, t.resultChars); } x.byP.set(c.prompt, (x.byP.get(c.prompt) || 0) + 1);
+  }
+  const rows = [...m.values()].sort((a, b) => b.calls - a.calls);
+  $('#t-tools tbody').innerHTML = rows.map(x => `<tr class="click" data-tool="${esc(x.short)}"><td class="mono"><span class="sw" style="background:${KINDS[x.kind].color}"></span>${esc(x.short)}</td><td class="muted">${esc(KINDS[x.kind].label)}</td><td class="muted">${esc(x.server)}</td>
+    <td class="num">${x.calls}</td><td class="num">${x.errors ? `<span class="pill crit">${x.errors}</span>` : '0'}</td><td class="num">${fmtInt(x.chars / 4)}</td><td class="num">${fmtInt(x.max / 4)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No tool calls.</td></tr>`;
+  $('#t-tools tbody').querySelectorAll('tr.click').forEach(tr => tr.addEventListener('click', () => { $('#f-search').value = tr.dataset.tool; $('#f-prompt').value = 'all'; switchTab('timeline'); renderTimeline(); }));
+  // heatmap
+  const svg = $('#heatmap'), top = rows.slice(0, 18), cols = [...new Set(DATA.calls.map(c => c.prompt))].sort((a, b) => a - b);
+  const cw = Math.max(18, Math.min(40, Math.floor(860 / Math.max(1, cols.length)))), ch = 20, L = 190, T = 24, W = L + cols.length * cw + 10, H = T + top.length * ch + 6;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  const maxV = Math.max(1, ...top.flatMap(x => [...x.byP.values()]));
+  let g = '';
+  cols.forEach((p, j) => { g += `<text x="${L + j * cw + cw / 2}" y="15" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="var(--font-mono)">${p ? 'M' + p : 'S'}</text>`; });
+  top.forEach((x, i) => {
+    const y = T + i * ch;
+    g += `<text x="${L - 8}" y="${y + 14}" text-anchor="end" font-size="11.5" fill="var(--ink)" font-family="var(--font-mono)">${esc(clip(x.short, 24))}</text>`;
+    cols.forEach((p, j) => { const v = x.byP.get(p) || 0; g += `<rect class="${v ? 'hit' : ''}" data-tool="${esc(x.short)}" data-p="${p}" x="${L + j * cw + 1}" y="${y + 1}" width="${cw - 2}" height="${ch - 2}" rx="3" fill="${v ? KINDS[x.kind].color : 'var(--surface-2)'}" fill-opacity="${v ? .25 + .75 * v / maxV : 1}">${tip(`${x.short} · ${p ? 'M' + p : 'start'} · ${v} calls`)}</rect>`; if (v && cw >= 22) g += `<text x="${L + j * cw + cw / 2}" y="${y + 14}" text-anchor="middle" font-size="10" fill="var(--ink)" pointer-events="none">${v}</text>`; });
+  });
+  svg.innerHTML = g;
+  svg.querySelectorAll('rect.hit').forEach(el => el.addEventListener('click', () => { $('#f-search').value = el.dataset.tool; $('#f-prompt').value = el.dataset.p === '0' ? 'all' : el.dataset.p; switchTab('timeline'); renderTimeline(); }));
+}
+function renderAgents() {
+  const m = new Map();
+  for (const c of DATA.calls) { if (!m.has(c.agent)) m.set(c.agent, { who: c.who, models: new Set(), calls: 0, tools: 0, peak: 0, read: 0, out: 0, cost: 0, main: c.agent === 'main' }); const x = m.get(c.agent); x.models.add(shortModel(c.model)); x.calls++; x.tools += c.tools.length; x.peak = Math.max(x.peak, c.context); x.read += c.context; x.out += c.output; x.cost += c.cost; }
+  $('#t-agents tbody').innerHTML = [...m.values()].sort((a, b) => b.main - a.main || b.cost - a.cost).map(x => `<tr><td><span class="pill ${x.main ? 'main' : 'helper'}">${esc(x.who)}</span></td><td class="mono">${esc([...x.models].join(', '))}</td><td class="num">${x.calls}</td><td class="num">${x.tools}</td><td class="num">${fmtInt(x.peak)}</td><td class="num">${fmtK(x.read)}</td><td class="num">${fmtK(x.out)}</td><td class="num">${fmtUSD(x.cost)}</td><td class="num">${DATA.total ? Math.round(x.cost / DATA.total * 100) : 0}%</td></tr>`).join('');
+}
+function renderHot() {
+  const cs = DATA.calls, total = DATA.total, sum = k => cs.reduce((s, c) => s + c.parts[k], 0);
+  const parts = [['read', 'Re-reading from cache', 'var(--accent)'], ['write', 'Writing to cache', 'var(--crit)'], ['fresh', 'Fresh input', 'var(--c-meta)'], ['out', 'Output and thinking', 'var(--money)']].map(([k, l, c]) => ({ k, l, c, v: sum(k) }));
+  const link = n => `<button class="linkish" type="button" data-jump="${n}">#${n}</button>`;
+  const top = [...cs].sort((a, b) => b.cost - a.cost).slice(0, 6), rebuilds = cs.filter(c => c.cacheRebuild), rb = rebuilds.reduce((s, c) => s + c.parts.write, 0);
+  const results = cs.flatMap(c => c.tools.filter(t => t.resultChars != null).map(t => ({ c, t }))).sort((a, b) => b.t.resultChars - a.t.resultChars).slice(0, 6);
+  const errs = cs.flatMap(c => c.tools.filter(t => t.isError).map(t => ({ c, t })));
+  $('#hot').innerHTML = [
+    `<div class="hot-card"><h3>What the money paid for</h3><div class="split">${parts.map(p => `<span style="width:${total ? p.v / total * 100 : 0}%;background:${p.c}"></span>`).join('')}</div><ol style="list-style:none;padding:0">${parts.map(p => `<li><span class="sw" style="background:${p.c}"></span>${esc(p.l)}: <span class="mono">${fmtUSD(p.v)}</span> <span class="muted">(${total ? Math.round(p.v / total * 100) : 0}%)</span></li>`).join('')}</ol></div>`,
+    `<div class="hot-card"><h3>Most expensive calls</h3><ol>${top.map(c => `<li>${link(c.n)} <span class="mono">${fmtUSD(c.cost)}</span> · ${esc(c.who)} · read ${fmtK(c.context)}${c.cacheRebuild ? ' · <span class="pill crit">rebuilt</span>' : ''}</li>`).join('')}</ol></div>`,
+    `<div class="hot-card"><h3>Cache rebuilds · ${fmtUSD(rb)}</h3>${rebuilds.length ? `<ol>${rebuilds.slice(0, 8).map(c => `<li>${link(c.n)} wrote ${fmtK(c.cacheWrite)}${c.gap != null ? ' after ' + fmtDur(c.gap) : ' at start'} → <span class="mono">${fmtUSD(c.parts.write)}</span></li>`).join('')}</ol>` : '<span class="muted small">None found.</span>'}</div>`,
+    `<div class="hot-card"><h3>Largest tool results</h3>${results.length ? `<ol>${results.map(({ c, t }) => `<li>${link(c.n)} <span class="mono">${esc(toolSource(t.name).short)}</span> ≈ ${fmtInt(t.resultChars / 4)} tokens</li>`).join('')}</ol>` : '<span class="muted small">None.</span>'}</div>`,
+    `<div class="hot-card"><h3>Errors and retries · ${errs.length}</h3>${errs.length ? `<ol>${errs.slice(0, 8).map(({ c, t }) => `<li>${link(c.n)} <span class="mono">${esc(toolSource(t.name).short)}</span> · ${esc(clip(t.resultText, 70))}</li>`).join('')}</ol>` : '<span class="muted small">No tool errors.</span>'}</div>`,
+  ].join('');
+  $('#hot').querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => openDrawer(+b.dataset.jump)));
+}
+
+/* ---------- prices ---------- */
+function renderPrices() {
+  $('#t-prices tbody').innerHTML = PRICES.map((p, i) => `<tr><td>${esc(p.name)}</td><td class="mono muted">${esc(p.match === '*' ? 'anything else' : p.match)}</td>${['inp', 'read', 'out'].map(k => `<td class="num"><input id="p-${k}-${i}" data-i="${i}" data-k="${k}" type="number" step="0.01" min="0" value="${p[k]}" aria-label="${esc(p.name)} ${k}"></td>`).join('')}</tr>`).join('');
+  $('#t-prices').querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (Number.isFinite(v) && v >= 0) { PRICES[+inp.dataset.i][inp.dataset.k] = v; if (DATA) renderAll(); } }));
+}
+
+/* ---------- tabs ---------- */
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+  document.querySelectorAll('[data-view]').forEach(v => { v.hidden = v.dataset.view !== name; });
+  try { localStorage.setItem('trace-ledger-tab', name); } catch {}
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+/* ---------- loading ---------- */
+function setStatus(msg, kind) { const s = $('#status'); if (!msg) { s.hidden = true; return; } s.hidden = false; s.dataset.kind = kind || 'info'; s.innerHTML = msg; }
+function load(files, how) {
+  try {
+    const d = parseFiles(files);
+    if (!d.calls.length) { setStatus('No model calls were found. These should be Claude Code session files (<span class="mono">.jsonl</span>).', 'error'); return false; }
+    const keep = DATA && how === 'refresh';
+    DATA = d;
+    if (!keep) { selectedCall = null; selectedPrompt = d.prompts.length ? [...d.prompts].sort((a, b) => d.calls.filter(c => c.prompt === b.pn).length - d.calls.filter(c => c.prompt === a.pn).length)[0].pn : null; $('#drawer').hidden = true; }
+    renderAll();
+    if (how === 'sample') setStatus('<strong>Sample run.</strong> A made-up dashboard build, so you can see how the viewer works. Open your own files, or start the local helper to pick sessions from a list.');
+    else if (how === 'refresh') setStatus(`Live · updated ${new Date().toLocaleTimeString()} · ${fmtInt(d.calls.length)} model calls so far.`);
+    else setStatus(`Loaded <span class="mono">${esc(clip(files.map(f => f.name.replace(/^.*[\\/]/, '')).join(', '), 160))}</span> · ${fmtInt(d.records)} log lines${d.bad ? ' · ' + d.bad + ' unreadable' : ''}.`);
+    return true;
+  } catch (e) { setStatus('Could not read these files: ' + esc(e.message), 'error'); return false; }
+}
+async function readFiles(list) { const files = await Promise.all([...list].map(f => f.text().then(text => ({ name: f.webkitRelativePath || f.name, text })))); if (files.length) { liveFile = null; load(files, 'files'); } }
+$('#file-input').addEventListener('change', e => { readFiles(e.target.files); e.target.value = ''; });
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+document.addEventListener('dragleave', e => { if (e.target === document.documentElement || !e.relatedTarget) drop.classList.remove('over'); });
+document.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer && e.dataTransfer.files.length) readFiles(e.dataTransfer.files); });
+['f-agent', 'f-prompt', 'f-search', 'f-min'].forEach(id => $('#' + id).addEventListener('input', renderTimeline));
+$('#ttl').addEventListener('change', e => { defaultTTL = e.target.value; if (DATA) renderAll(); });
+$('#btn-copy').addEventListener('click', async () => {
+  if (!DATA) return;
+  const inr = FX.rate ? true : false;
+  const head = ['n', 'time', 'who', 'message', 'model', 'context', 'cache_read', 'cache_write', 'fresh_in', 'output', 'cost_usd'].concat(inr ? ['cost_inr'] : []).concat(['cache_rebuilt', 'tools']);
+  const rows = DATA.calls.map(c => [c.n, Number.isFinite(c.ts) ? new Date(c.ts).toISOString() : '', c.who, c.prompt, c.model, c.context, c.cacheRead, c.cacheWrite, c.freshIn, c.output, c.cost.toFixed(6)].concat(inr ? [(c.cost * FX.rate).toFixed(4)] : []).concat([c.cacheRebuild ? 'yes' : '', c.tools.map(t => t.name).join(' ')]));
+  const csv = [head, ...rows].map(r => r.map(v => { const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\n');
+  try { await navigator.clipboard.writeText(csv); setStatus(`Copied ${rows.length} calls as CSV.`); } catch { setStatus('Copy was blocked here. Open the page in a browser tab and try again.', 'error'); }
+});
+
+/* ---------- local helper (live mode) ---------- */
+let liveFile = null, liveMtime = null, liveTimer = null, liveSessions = [];
+async function api(path) { const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000); try { const r = await fetch(path, { cache: 'no-store', signal: ctl.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
+async function refreshList() {
+  liveSessions = await api('api/sessions');
+  const sel = $('#live-select'), cur = liveFile;
+  sel.innerHTML = liveSessions.map(s => `<option value="${esc(s.file)}">${esc(new Date(s.mtime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} · ${esc(s.label || s.project)} · ${esc(clip(s.firstPrompt || '(no message yet)', 70))} · ${fmtK(s.size / 1)}B</option>`).join('');
+  if (cur && liveSessions.some(s => s.file === cur)) sel.value = cur;
+}
+async function loadLive(file, how) {
+  const d = await api('api/session?file=' + encodeURIComponent(file));
+  liveFile = file; liveMtime = d.mtime;
+  load(d.files, how || 'files');
+  if (how !== 'refresh') setStatus(`Loaded from this computer: <span class="mono">${esc(clip(file, 120))}</span>${d.files.length > 1 ? ' + ' + (d.files.length - 1) + ' helper files' : ''}.`);
+}
+async function tick() {
+  if (!liveFile || !$('#live-auto').checked) return;
+  try { await refreshList(); const s = liveSessions.find(x => x.file === liveFile); $('#live-dot').classList.add('on'); if (s && s.mtime !== liveMtime) await loadLive(liveFile, 'refresh'); }
+  catch { $('#live-dot').classList.remove('on'); }
+}
+async function initLive() {
+  try {
+    await refreshList();
+    if (!Array.isArray(liveSessions)) return false;
+    $('#live').hidden = false; $('#live-dot').classList.add('on');
+    $('#live-select').addEventListener('change', e => loadLive(e.target.value));
+    $('#live-refresh').addEventListener('click', refreshList);
+    if (liveSessions.length) { await loadLive(liveSessions[0].file); }
+    liveTimer = setInterval(tick, 5000);
+    return liveSessions.length > 0;
+  } catch { return false; }
+}
+
+/* ---------- sample run (made up) ---------- */
+function makeSample() {
+  const L = []; let t = Date.parse('2026-11-20T09:00:00Z'), msg = 0; const sid = 'sample';
+  const main = { ctx: 21000, cached: 0 };
+  const say = text => { t += 45000; L.push({ type: 'user', sessionId: sid, timestamp: new Date(t).toISOString(), isSidechain: false, message: { role: 'user', content: text } }); main.ctx += Math.round(text.length / 4) + 40; };
+  const call = o => {
+    t += o.gapMs || (4000 + (msg % 5) * 1500);
+    const id = 'msg_s_' + (++msg), af = o.agent ? { isSidechain: true, agentId: o.agent } : { isSidechain: false }, st = o.agent ? o.state : main;
+    const expired = (o.gapMs || 0) > 5 * 60 * 1000, read = expired ? 0 : Math.min(st.cached, st.ctx), write = st.ctx - read;
+    const usage = { input_tokens: 3, cache_read_input_tokens: read, cache_creation_input_tokens: write, cache_creation: { ephemeral_5m_input_tokens: write, ephemeral_1h_input_tokens: 0 }, output_tokens: o.out };
+    const blocks = []; if (o.text) blocks.push({ type: 'text', text: o.text }); (o.tools || []).forEach((tl, i) => blocks.push({ type: 'tool_use', id: id + '_t' + i, name: tl.name, input: tl.input }));
+    blocks.forEach((b, i) => L.push({ type: 'assistant', sessionId: sid, timestamp: new Date(t + i).toISOString(), ...af, message: { id, model: o.model, role: 'assistant', content: [b], stop_reason: (o.tools || []).length ? 'tool_use' : 'end_turn', usage } }));
+    st.cached = st.ctx; st.ctx += o.out;
+    (o.tools || []).forEach((tl, i) => { t += 1500; const res = tl.result || 'ok'; L.push({ type: 'user', sessionId: sid, timestamp: new Date(t).toISOString(), ...af, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id + '_t' + i, content: res, is_error: !!tl.error }] } }); st.ctx += Math.round(res.length / 4); });
+  };
+  const S = 'claude-sonnet-5-5', Hk = 'claude-haiku-5-5', dp = n => 'mcp__dataplatform__' + n;
+  const big = (label, n) => label + '\n' + Array.from({ length: n }, (_, i) => `row ${i + 1}: Item=SKU-${1000 + i} | Location=DC-${(i % 7) + 1} | Week=W${(i % 26) + 1} | value=${(i * 37) % 991}`).join('\n');
+  const helper = (agent, prompt, steps) => { const hs = { ctx: 14000, cached: 0 }; t += 2000; L.push({ type: 'user', sessionId: sid, timestamp: new Date(t).toISOString(), isSidechain: true, agentId: agent, message: { role: 'user', content: prompt } }); steps.forEach(s => call({ ...s, agent, state: hs, model: Hk })); };
+  say('We want a promotion performance dashboard for the brand team. What KPIs would a demand planner look at, and how should the screen be laid out?');
+  call({ model: S, out: 1400, text: 'Lift %, incremental volume, ROI and spend vs budget. Three KPI tiles on top, a weekly lift chart, ROI by brand, and a promotion grid.' });
+  say('Keep ROI by brand. Do we have baseline data in the workspace?');
+  const p1 = 'Explore the connected workspace: which promotion measures exist, at what grain, and do Actual and Baseline hold data for the last 26 weeks? Return a one-page summary with refs.';
+  const p2 = 'Search the product docs for the promotion performance template and the recommended measure names. Return cited findings.';
+  call({ model: S, out: 600, text: 'Checking the workspace and the docs in parallel.', tools: [{ name: dp('active_workspace'), input: { skill: 'ask' }, result: '{"workspace":"test-ws-01","env":"dev"}' }, { name: 'Agent', input: { subagent_type: 'data-explorer', description: 'Find promo measures and data', prompt: p1 } }, { name: 'Agent', input: { subagent_type: 'docs-researcher', description: 'Find the promo template', prompt: p2 } }] });
+  helper('a1', p1, [
+    { out: 300, tools: [{ name: dp('search_artifacts'), input: { kind: 'measure', query: 'promo' }, result: big('measures found', 40) }] },
+    { out: 250, tools: [{ name: dp('get_measure_group_grain'), input: { name: 'Promo Performance' }, result: '{"grain":["Item","Location","Week"]}' }] },
+    { out: 300, tools: [{ name: dp('query_data'), input: { measures: ['Actual', 'Baseline'], filters: { Week: 'last 26' } }, result: big('query result', 220) }] },
+    { out: 700, text: 'Summary: 14 promo measures at Item x Location x Week. Actual has 26 weeks of data. Baseline is empty for Q1.' }]);
+  helper('a2', p2, [
+    { out: 260, tools: [{ name: dp('search_docs'), input: { query: 'promotion performance template' }, result: big('doc hits', 30) }] },
+    { out: 280, tools: [{ name: dp('get_doc'), input: { ref: 'promo-guide#measures' }, result: big('guide section', 90) }] },
+    { out: 500, text: 'The Promotion guide names Lift %, Incremental Units, ROI and Spend. Source: Promotion Planning Guide, section 3.' }]);
+  main.ctx += 900;
+  call({ model: S, out: 500, text: 'Baseline is empty for Q1. Options: use last year’s baseline or generate test data.' });
+  say('Use last year baseline. Build it on the test workspace from the workbook.');
+  call({ model: S, out: 2200, text: 'Building the plan.', tools: [{ name: dp('start_run'), input: { action: 'start', goal: 'Promotion Performance dashboard' }, result: '{"runId":"run-17"}' }, { name: dp('build_intake_plan'), input: { specPath: 'promo.plan.json', resolve: true }, result: big('plan compiled', 60) }] });
+  call({ model: S, out: 900, tools: [{ name: dp('apply_intake_plan'), input: { plan: { ref: 'plan-17' } }, result: big('created and read back', 90) }] });
+  ['KPI tiles', 'Weekly lift chart', 'ROI by brand', 'Promotion grid'].forEach((w, i) => call({ model: S, out: 700, tools: [{ name: dp('create_widget'), input: { name: w, measures: ['Lift %', 'ROI'], dims: ['Item', 'Week'] }, result: i === 2 ? 'Error: measure "ROI" rejected: number format "0.00x" is not valid' : big('widget ' + w + ' created', 25), error: i === 2 }] }));
+  call({ model: S, out: 650, tools: [{ name: dp('create_widget'), input: { name: 'ROI by brand', format: '0.00' }, result: big('widget created', 25) }] });
+  call({ model: S, out: 800, tools: [{ name: dp('create_page'), input: { workspace: 'Promotions', layout: [['KPI tiles'], ['Weekly lift chart', 'ROI by brand'], ['Promotion grid']] }, result: '{"page":"Promotion Performance"}' }] });
+  call({ model: S, out: 500, gapMs: 38 * 60 * 1000, tools: [{ name: dp('render_view'), input: { page: 'Promotion Performance' }, result: big('render check', 30) }] });
+  call({ model: S, out: 900, text: 'Built and verified: 14 measures, 6 widgets render with data. ROI shows as 0.84 because number formats have no x suffix.' });
+  t += 60000; L.push({ type: 'system', subtype: 'compact_boundary', sessionId: sid, timestamp: new Date(t).toISOString(), compactMetadata: { trigger: 'manual', preTokens: main.ctx } });
+  main.ctx = 9000; main.cached = 0;
+  say('Now make the grid filter the chart.');
+  call({ model: S, out: 700, tools: [{ name: dp('update_widget'), input: { name: 'Promotion grid', filters: { drives: 'Weekly lift chart' } }, result: '{"ok":true}' }] });
+  call({ model: S, out: 400, text: 'Done: selecting a grid row now filters the lift chart.' });
+  return [{ name: 'sample-dashboard.jsonl', text: L.map(r => JSON.stringify(r)).join('\n') }];
+}
+$('#btn-sample').addEventListener('click', () => { liveFile = null; load(makeSample(), 'sample'); });
+
+/* ---------- currency toggle ---------- */
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+function renderFx() {
+  document.querySelectorAll('.seg[data-cur]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cur === CUR)));
+  const note = $('#fx-note');
+  if (CUR !== 'INR') { note.innerHTML = ''; return; }
+  if (FX.live && FX.rate) {
+    note.innerHTML = `₹${FX.rate.toFixed(2)} per $1 · ${esc(FX.source)}, ${esc(FX.asOf)}${FX.stale ? ' · <span class="warn">last saved rate, service unreachable</span>' : ''}`;
+  } else {
+    note.innerHTML = `<label for="fx-rate">${FX.rate ? 'Rate you entered' : '<span class="warn">Enter today’s rate</span>'} ₹</label><input id="fx-rate" type="number" step="0.01" min="1" value="${FX.rate || ''}" placeholder="per $1"> per $1 <span>(live rates need the local helper)</span>`;
+    $('#fx-rate').addEventListener('change', e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v > 1) { FX.rate = v; FX.manual = true; store.set('trace-ledger-fx-manual', String(v)); if (DATA) renderAll(); } });
+  }
+}
+function setCurrency(c) { CUR = c; store.set('trace-ledger-currency', c); renderFx(); if (DATA) renderAll(); }
+document.querySelectorAll('.seg[data-cur]').forEach(b => b.addEventListener('click', () => setCurrency(b.dataset.cur)));
+
+/* ---------- theme: Auto follows the computer (or the page host), Light and Dark override it ---------- */
+const hostTheme = document.documentElement.getAttribute('data-theme');
+function setTheme(choice, save) {
+  const root = document.documentElement;
+  if (choice === 'light' || choice === 'dark') root.setAttribute('data-theme', choice);
+  else if (hostTheme) root.setAttribute('data-theme', hostTheme);
+  else root.removeAttribute('data-theme');
+  document.querySelectorAll('.seg.theme').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === choice)));
+  if (save) store.set('trace-ledger-theme', choice);
+}
+document.querySelectorAll('.seg.theme').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeChoice, true)));
+setTheme(store.get('trace-ledger-theme') || 'auto', false);
+async function loadLiveRate(force) {
+  try {
+    const fx = await api('api/fx' + (force ? '?force=1' : ''));
+    if (fx && typeof fx.rate === 'number') { Object.assign(FX, { rate: fx.rate, source: fx.source, asOf: fx.asOf, live: true, stale: !!fx.stale }); renderFx(); if (DATA && CUR === 'INR') renderAll(); return true; }
+  } catch {}
+  return false;
+}
+{
+  const saved = store.get('trace-ledger-currency'); if (saved === 'INR') CUR = 'INR';
+  const manual = parseFloat(store.get('trace-ledger-fx-manual') || ''); if (Number.isFinite(manual) && manual > 1) { FX.rate = manual; FX.manual = true; }
+  renderFx();
+}
+
+/* ---------- boot ---------- */
+renderPrices();
+try { const tab = localStorage.getItem('trace-ledger-tab'); if (tab) switchTab(tab); } catch {}
+load(makeSample(), 'sample');
+if (location.protocol.startsWith('http') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  initLive();
+  loadLiveRate(false);
+  setInterval(() => loadLiveRate(false), 60 * 60 * 1000); // hourly check; the helper refreshes from the rate service every 3 hours
+}
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (DATA) renderFlow(); }, 200); });
+})();
+</script>

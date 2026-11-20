@@ -1,0 +1,30 @@
+{
+  "name": "trace-ledger",
+  "displayName": "Trace Ledger",
+  "version": "1.1.0",
+  "description": "A cost debugger for Claude Code: see how each session ran, step by step. Every model call, helper agent and tool, how much context each step read, cache rebuilds, and estimated cost in USD or INR. Runs locally.",
+  "author": {
+    "name": "Jai-Ds",
+    "url": "https://github.com/Jai-Ds"
+  },
+  "homepage": "https://github.com/Jai-Ds/trace-ledger-plugin",
+  "repository": "https://github.com/Jai-Ds/trace-ledger-plugin",
+  "license": "MIT",
+  "icon": "app/assets/icon.png",
+  "keywords": [
+    "cost",
+    "tokens",
+    "trace",
+    "observability",
+    "usage",
+    "llm-cost",
+    "token-usage"
+  ],
+  "network": {
+    "hosts": [
+      "api.frankfurter.app",
+      "api.frankfurter.dev",
+      "open.er-api.com"
+    ]
+  }
+}

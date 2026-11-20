@@ -1,0 +1,13 @@
+{
+  "name": "trace-ledger",
+  "owner": { "name": "Jai-Ds" },
+  "description": "Trace Ledger: session traces and cost for Claude Code.",
+  "plugins": [
+    {
+      "name": "trace-ledger",
+      "source": "./",
+      "description": "A cost debugger for Claude Code: every model call, helper agent and tool, with context size and estimated cost.",
+      "category": "productivity"
+    }
+  ]
+}
