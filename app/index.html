@@ -158,8 +158,80 @@ details.pricing summary { cursor: pointer; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 @media (max-width: 520px) { .tile .v { font-size: 17px; } h1 { font-size: 18px; } }
+/* ---------- app shell: sessions on the left, the conversation and its cost journey on the right ---------- */
+.app { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; overflow: auto; background: var(--surface); border-right: 1px solid var(--line); padding: 14px 10px calc(14px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 8px; }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
+.side-head .btn { padding: 3px 9px; }
+.side input[type=search] { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 6px 8px; width: 100%; }
+.side-follow { display: flex; gap: 6px; align-items: center; padding: 0 4px; color: var(--muted); }
+.sgroup { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.sgroup-h { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 4px 6px; overflow-wrap: anywhere; }
+.sitem { text-align: left; border: 0; background: none; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.sitem:hover { background: var(--surface-2); }
+.sitem.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.sitem-t { font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.sitem-m { font-size: 11.5px; color: var(--muted); }
+.modes { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.mode { border: 0; background: none; padding: 8px 14px; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; }
+.mode[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.chat { display: flex; flex-direction: column; gap: 14px; max-width: 920px; width: 100%; margin: 0 auto; }
+.chat-head { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.chat-head h2 { overflow-wrap: anywhere; }
+.chat-total { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.chat-total .big { font-size: 22px; font-weight: 600; color: var(--money); }
+.chat-head select { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
+.daysep { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; font-weight: 600; scroll-margin-top: 12px; }
+.daysep::before, .daysep::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.turn { display: flex; flex-direction: column; gap: 8px; }
+.bubble { border-radius: 12px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: min(760px, 92%); }
+.bubble.you { align-self: flex-end; background: var(--accent-soft); border-bottom-right-radius: 3px; }
+.bubble.claude { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 3px; }
+.who { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-bottom: 3px; white-space: normal; }
+.more summary { cursor: pointer; list-style: none; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary .link { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.more[open] summary { display: none; }
+.journey { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--money); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+.jsum { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 12.5px; color: var(--muted); }
+.jsum strong { font-size: 14px; color: var(--money); font-family: var(--font-mono); }
+.jsum .hl { color: var(--helper); font-weight: 600; }
+.jsum .bad { color: var(--crit); font-weight: 600; }
+.jbar { display: flex; gap: 1px; height: 10px; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
+.jbar span { background: var(--accent); cursor: pointer; min-width: 2px; }
+.jbar span.h { background: var(--helper); }
+.jbar span.rb { background: var(--crit); }
+.jbar span:hover { opacity: .7; }
+.jsteps summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--accent); }
+.slist { display: flex; flex-direction: column; margin-top: 4px; }
+.srow { display: grid; grid-template-columns: 48px 92px minmax(0, 1fr) 56px 76px; gap: 8px; align-items: center; padding: 5px 4px; border-top: 1px solid var(--line); font-size: 12.5px; cursor: pointer; }
+.srow > span:nth-child(2) { white-space: nowrap; }
+.srow:hover { background: var(--surface-2); }
+.stools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.scost { text-align: right; }
+.fork { border-left: 3px solid var(--helper); background: var(--helper-soft); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.fork-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; padding-bottom: 4px; }
+.fork-brief { margin: 2px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.compact-sep { text-align: center; font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; padding: 4px 8px; }
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; height: auto; max-height: 42vh; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 560px) {
+  .srow { grid-template-columns: 40px minmax(0, 1fr) 68px; }
+  .srow > :nth-child(2), .srow > :nth-child(4) { display: none; }
+  .bubble { max-width: 100%; }
+  .chat-total { align-items: flex-start; text-align: left; }
+}
 </style>
 
+<div class="app">
+<aside class="side" id="side" aria-label="Sessions">
+  <div class="side-head"><strong>Sessions</strong><button class="btn" id="side-refresh" type="button" title="Refresh the list">Refresh</button></div>
+  <input id="side-search" type="search" placeholder="Search sessions" aria-label="Search sessions">
+  <label class="small side-follow" for="side-follow"><input id="side-follow" type="checkbox" checked> Follow live (updates every 5 s)</label>
+  <nav id="side-list" aria-label="Session list"><p class="note">Start Claude Code (the plugin starts the local helper) to list the sessions on this computer, or open .jsonl files.</p></nav>
+</aside>
 <div class="wrap">
   <header class="top">
     <div class="brand">
@@ -185,6 +257,11 @@ details.pricing summary { cursor: pointer; font-weight: 600; }
     </div>
   </header>
 
+  <div class="modes" role="tablist" aria-label="View">
+    <button type="button" class="mode" role="tab" data-mode="chat" aria-selected="true">Conversation</button>
+    <button type="button" class="mode" role="tab" data-mode="charts" aria-selected="false">Charts</button>
+  </div>
+
   <section class="live" id="live" hidden aria-label="Sessions on this computer">
     <span class="dot" id="live-dot"></span>
     <strong>Sessions on this computer</strong>
@@ -198,6 +275,10 @@ details.pricing summary { cursor: pointer; font-weight: 600; }
   </section>
 
   <div id="status" class="banner" hidden></div>
+
+  <section class="chat" id="chat" aria-label="Conversation and cost journey"></section>
+
+  <div id="charts" hidden style="display:contents">
 
   <section class="tiles" id="tiles" aria-label="Session summary"></section>
 
@@ -304,6 +385,8 @@ details.pricing summary { cursor: pointer; font-weight: 600; }
     </details>
     <p class="note">Claude Code writes one log line per content block, so one model call can appear on several lines. Each call is counted once. Totals are estimates from list prices.</p>
   </section>
+  </div>
+</div>
 </div>
 
 <aside class="drawer" id="drawer" hidden aria-label="Step details">
@@ -512,6 +595,7 @@ function renderAll() {
   compute();
   renderTiles(); renderFlow(); renderCostChart(); renderComposition(); renderTreemap(); renderSteps();
   renderFilters(); renderTimeline(); renderPrompts(); renderTools(); renderAgents(); renderHot();
+  renderChat();
   if (selectedCall && byN(selectedCall)) openDrawer(selectedCall, true);
 }
 
@@ -930,7 +1014,7 @@ function load(files, how) {
     const d = parseFiles(files);
     if (!d.calls.length) { setStatus('No model calls were found. These should be Claude Code session files (<span class="mono">.jsonl</span>).', 'error'); return false; }
     const keep = DATA && how === 'refresh';
-    DATA = d;
+    d.source = how === 'refresh' && DATA ? DATA.source : how; DATA = d;
     if (!keep) { selectedCall = null; selectedPrompt = d.prompts.length ? [...d.prompts].sort((a, b) => d.calls.filter(c => c.prompt === b.pn).length - d.calls.filter(c => c.prompt === a.pn).length)[0].pn : null; $('#drawer').hidden = true; }
     renderAll();
     if (how === 'sample') setStatus('<strong>Sample run.</strong> A made-up dashboard build, so you can see how the viewer works. Open your own files, or start the local helper to pick sessions from a list.');
@@ -969,12 +1053,16 @@ async function refreshList() {
     return `<option value="${esc(s.file)}" title="${esc('Latest message: ' + last + (s.firstPrompt ? '\nFirst message: ' + s.firstPrompt : ''))}">${esc(when(s.lastActive || s.mtime))} · ${esc(s.label || s.project)}${s.archived ? ' (archived)' : ''} · ${esc(clip(last, 70))}${esc(started)} · ${fmtK(s.size / 1)}B</option>`;
   }).join('');
   if (cur && liveSessions.some(s => s.file === cur)) sel.value = cur;
+  renderSide();
 }
 async function loadLive(file, how) {
   const d = await api('api/session?file=' + encodeURIComponent(file));
+  const changed = liveFile !== file;
   liveFile = file; liveMtime = d.mtime;
+  if (changed) { chatKey = null; openTurns.clear(); }
   load(d.files, how || 'files');
-  if (how !== 'refresh') setStatus(`Loaded from this computer: <span class="mono">${esc(clip(file, 120))}</span>${d.files.length > 1 ? ' + ' + (d.files.length - 1) + ' helper files' : ''}.`);
+  if (how !== 'refresh') setStatus('');
+  renderSide();
 }
 async function tick() {
   if (!liveFile || !$('#live-auto').checked) return;
@@ -985,7 +1073,7 @@ async function initLive() {
   try {
     await refreshList();
     if (!Array.isArray(liveSessions)) return false;
-    $('#live').hidden = false; $('#live-dot').classList.add('on');
+    $('#live-dot').classList.add('on'); $('#drop').hidden = true;
     $('#live-select').addEventListener('change', e => loadLive(e.target.value));
     $('#live-refresh').addEventListener('click', refreshList);
     if (liveSessions.length) { await loadLive(liveSessions[0].file); }
@@ -993,6 +1081,159 @@ async function initLive() {
     return liveSessions.length > 0;
   } catch { return false; }
 }
+
+/* ---------- conversation view: your messages, Claude's replies, and the cost journey in between ---------- */
+let chatKey = null;
+const plural = (n, w) => fmtInt(n) + ' ' + w + (n === 1 ? '' : 's');
+const openTurns = new Set();
+const fmtWhen = ts => Number.isFinite(ts) ? new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const dayLabel = ts => {
+  const d = new Date(ts), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
+  if (d.toDateString() === t.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() === t.getFullYear() ? undefined : 'numeric' });
+};
+function longText(t, n) {
+  t = String(t || '');
+  if (t.length <= n) return esc(t);
+  return `<details class="more"><summary>${esc(t.slice(0, n))}… <span class="link">show all</span></summary>${esc(t)}</details>`;
+}
+function buildTurns() {
+  let cur = { pn: 0, prompt: null, calls: [], marks: [] };
+  const turns = [cur], byPn = new Map([[0, cur]]);
+  for (const ev of DATA.events) {
+    if (ev.kind === 'prompt') { cur = { pn: ev.pn, prompt: ev, calls: [], marks: [] }; turns.push(cur); byPn.set(ev.pn, cur); }
+    else if (ev.kind === 'call') (byPn.get(ev.prompt) || cur).calls.push(ev);
+    else if (ev.kind === 'compact' && ev.agent === 'main') cur.marks.push(ev);
+  }
+  return turns.filter(t => t.prompt || t.calls.length);
+}
+function stepRow(c) {
+  const tl = c.tools.length ? c.tools.map(x => chipHTML(c, x)).join('') : `<span class="muted">${c.stop === 'end_turn' ? 'wrote the reply' : 'thinking / writing'}</span>`;
+  return `<div class="srow" data-call="${c.n}" role="button" tabindex="0" title="Open step #${c.n}"><span class="mono muted">#${c.n}</span><span class="mono muted">${esc(fmtTime(c.ts))}</span><span class="stools">${tl}${c.cacheRebuild ? '<span class="pill crit">cache rebuilt</span>' : ''}</span><span class="mono muted" title="Tokens read on this call">${fmtK(c.context)}</span><span class="mono scost">${fmtUSD(c.cost)}</span></div>`;
+}
+function stepsHTML(t) {
+  const helperOf = new Map(DATA.helpers.map(h => [h.key, h]));
+  const brief = ag => { const b = DATA.events.find(e => e.kind === 'brief' && e.agent === ag); return b ? b.text : ''; };
+  const LIMIT = 400, out = [], done = new Set();
+  let shown = 0;
+  for (const c of t.calls) {
+    if (shown >= LIMIT) break;
+    if (c.agent === 'main') { out.push(stepRow(c)); shown++; continue; }
+    if (done.has(c.agent)) continue;
+    done.add(c.agent);
+    const hc = t.calls.filter(x => x.agent === c.agent), h = helperOf.get(c.agent), b = brief(c.agent);
+    out.push(`<div class="fork"><div class="fork-head"><span class="pill helper">Fork</span><strong>${esc(c.who)}</strong><span class="muted small">${hc.length} calls${h && h.spawnedBy ? ' · started by #' + h.spawnedBy.n : ''}</span><span class="mono" style="color:var(--money)">${fmtUSD(hc.reduce((s, x) => s + x.cost, 0))}</span></div>${b ? `<div class="small muted fork-brief">${longText(b, 220)}</div>` : ''}${hc.slice(0, LIMIT).map(stepRow).join('')}</div>`);
+    shown += hc.length;
+  }
+  if (shown >= LIMIT) out.push(`<p class="note" style="padding:6px 4px">Showing the first ${LIMIT} calls of this message. The Charts view has every call.</p>`);
+  return out.join('');
+}
+function turnHTML(t, cost, run) {
+  const main = t.calls.filter(c => c.agent === 'main');
+  const forks = new Set(t.calls.filter(c => c.agent !== 'main').map(c => c.agent)).size;
+  const tools = t.calls.flatMap(c => c.tools), errs = tools.filter(x => x.isError).length, rebuilds = t.calls.filter(c => c.cacheRebuild).length;
+  const peak = t.calls.reduce((m, c) => Math.max(m, c.context), 0);
+  const reply = [...main].reverse().find(c => c.text && c.stop === 'end_turn') || [...main].reverse().find(c => c.text);
+  const bar = t.calls.map(c => `<span data-call="${c.n}" class="${c.agent !== 'main' ? 'h' : ''}${c.cacheRebuild ? ' rb' : ''}" style="flex:${cost > 0 ? (c.cost / cost * 100).toFixed(3) : 1} 0 2px" title="${esc('#' + c.n + ' · ' + c.who + ' · ' + fmtUSD(c.cost))}"></span>`).join('');
+  const open = openTurns.has(t.pn);
+  return `<article class="turn" id="turn-${t.pn}">
+    ${t.prompt ? `<div class="bubble you"><div class="who">You · ${esc(fmtWhen(t.prompt.ts))} · M${t.pn}</div>${longText(t.prompt.text, 600)}</div>` : '<div class="who">Before your first message</div>'}
+    ${t.calls.length ? `<div class="journey">
+      <div class="jsum"><strong>${fmtUSD(cost)}</strong><span>${DATA.total ? (cost / DATA.total * 100).toFixed(1) : 0}% of session</span><span>${plural(main.length, 'step')}</span>${forks ? `<span class="hl">${forks} fork${forks > 1 ? 's' : ''}</span>` : ''}<span>${plural(tools.length, 'tool call')}</span>${errs ? `<span class="bad">${errs} failed</span>` : ''}${rebuilds ? `<span class="bad">${rebuilds} cache rebuild${rebuilds > 1 ? 's' : ''}</span>` : ''}<span>context up to ${fmtK(peak)}</span><span>session so far ${fmtUSD(run)}</span></div>
+      <div class="jbar" aria-hidden="true">${bar}</div>
+      <details class="jsteps" data-pn="${t.pn}"${open ? ' open' : ''}><summary>Cost journey · ${plural(t.calls.length, 'model call')}</summary><div class="slist">${open ? stepsHTML(t) : ''}</div></details>
+    </div>` : ''}
+    ${reply ? `<div class="bubble claude"><div class="who">Claude · ${esc(fmtWhen(reply.ts))}</div>${longText(reply.text, 700)}</div>` : ''}
+    ${t.marks.map(e => `<div class="compact-sep">${esc(e.note || 'Compaction')}${e.preTokens ? ' · ' + fmtK(e.preTokens) + ' tokens before' : ''}</div>`).join('')}
+  </article>`;
+}
+let TURNS = [];
+function chatTitle() {
+  const s = liveFile && liveSessions.find(x => x.file === liveFile);
+  return s ? (s.label || s.project) : DATA.source === 'sample' ? 'Sample run (made up)' : 'Loaded files';
+}
+function renderChat() {
+  const box = $('#chat');
+  if (!box || !DATA) return;
+  const fresh = chatKey !== (liveFile || DATA.source);
+  const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 120;
+  TURNS = buildTurns();
+  const days = [];
+  let run = 0, lastDay = '', body = '';
+  for (const t of TURNS) {
+    const cost = t.calls.reduce((s, c) => s + c.cost, 0); run += cost;
+    const ts = t.prompt ? t.prompt.ts : t.calls.length ? t.calls[0].ts : NaN;
+    if (Number.isFinite(ts) && new Date(ts).toDateString() !== lastDay) {
+      lastDay = new Date(ts).toDateString();
+      days.push({ id: 'day-' + days.length, label: dayLabel(ts), n: 0 });
+      body += `<div class="daysep" id="${days[days.length - 1].id}">${esc(dayLabel(ts))}</div>`;
+    }
+    if (t.prompt && days.length) days[days.length - 1].n++;
+    body += turnHTML(t, cost, run);
+  }
+  const calls = DATA.calls, first = calls[0] && calls[0].ts, last = calls.length && calls[calls.length - 1].ts;
+  box.innerHTML = `<header class="chat-head">
+      <div><h2>${esc(chatTitle())}</h2><div class="small muted">${plural(DATA.prompts.length, 'message')} · ${plural(calls.length, 'model call')} · ${plural(DATA.helpers.length, 'fork')} · ${esc(fmtWhen(first))} → ${esc(fmtWhen(last))}</div>
+      ${days.length > 1 ? `<label class="small muted" style="display:inline-flex;gap:6px;align-items:center;margin-top:6px">Jump to <select id="jump-day">${days.map((d, i) => `<option value="${d.id}"${i === days.length - 1 ? ' selected' : ''}>${esc(d.label)} · ${plural(d.n, 'message')}</option>`).join('')}</select></label>` : ''}</div>
+      <div class="chat-total"><span class="big mono">${fmtUSD(DATA.total)}</span><span class="small muted">estimated${DATA.ccCost != null ? ' · Claude Code recorded ' + fmtUSD(DATA.ccCost) : ''}</span></div>
+    </header>${body || '<p class="note">No messages in this session yet.</p>'}`;
+  const jd = $('#jump-day');
+  if (jd) jd.addEventListener('change', () => { const el = document.getElementById(jd.value); if (el) el.scrollIntoView({ block: 'start' }); });
+  if ((fresh || nearBottom) && !$('#chat').hidden && DATA.source !== 'sample') window.scrollTo(0, document.documentElement.scrollHeight);
+  chatKey = liveFile || DATA.source;
+}
+(function wireChat() {
+  const box = $('#chat');
+  const go = e => { const el = e.target.closest('[data-call]'); if (el && box.contains(el)) { openDrawer(+el.dataset.call); return true; } return false; };
+  box.addEventListener('click', e => { if (e.target.closest('summary')) return; go(e); });
+  box.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-call]')) { e.preventDefault(); go(e); } });
+  box.addEventListener('toggle', e => {
+    const d = e.target;
+    if (!d.matches || !d.matches('details.jsteps')) return;
+    const pn = +d.dataset.pn;
+    if (d.open) { openTurns.add(pn); const list = d.querySelector('.slist'); if (!list.innerHTML) { const t = TURNS.find(x => x.pn === pn); if (t) list.innerHTML = stepsHTML(t); } }
+    else openTurns.delete(pn);
+  }, true);
+})();
+
+/* ---------- views ---------- */
+function setMode(m) {
+  document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === m)));
+  $('#chat').hidden = m !== 'chat'; $('#charts').hidden = m !== 'charts';
+  $('#charts').style.display = m === 'charts' ? 'contents' : 'none';
+  try { localStorage.setItem('trace-ledger-mode', m); } catch {}
+  if (m === 'charts' && DATA) renderFlow();
+}
+document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+/* ---------- sessions sidebar ---------- */
+let sideQuery = '';
+const ago = ts => {
+  const s = (Date.now() - ts) / 1000;
+  if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm ago'; if (s < 86400) return Math.floor(s / 3600) + 'h ago'; if (s < 7 * 86400) return Math.floor(s / 86400) + 'd ago';
+  return new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' });
+};
+function renderSide() {
+  const list = $('#side-list');
+  if (!list || !Array.isArray(liveSessions)) return;
+  const q = sideQuery.trim().toLowerCase();
+  const groups = new Map();
+  for (const s of liveSessions) {
+    if (q && ![s.project, s.label, s.lastPrompt, s.firstPrompt].join(' ').toLowerCase().includes(q)) continue;
+    const k = s.label || s.project || 'Other';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(s);
+  }
+  list.innerHTML = [...groups].map(([k, arr]) => `<div class="sgroup"><div class="sgroup-h">${esc(k)} <span>· ${arr.length}</span></div>${arr.map(s => `<button type="button" class="sitem${s.file === liveFile ? ' on' : ''}" data-file="${esc(s.file)}" title="${esc(s.firstPrompt && s.firstPrompt !== s.lastPrompt ? 'Started with: ' + s.firstPrompt : '')}"><span class="sitem-t">${esc(clip(s.lastPrompt || s.firstPrompt || '(no message yet)', 120))}</span><span class="sitem-m">${esc(ago(s.lastActive || s.mtime))} · ${fmtK(s.size)}B${s.archived ? ' · archived' : ''}</span></button>`).join('')}</div>`).join('') || '<p class="note">No sessions match.</p>';
+}
+$('#side-list').addEventListener('click', async e => {
+  const b = e.target.closest('.sitem'); if (!b) return;
+  try { await loadLive(b.dataset.file); renderSide(); if (matchMedia('(max-width: 900px)').matches) $('#chat').scrollIntoView({ block: 'start' }); } catch { setStatus('Could not open that session.', 'error'); }
+});
+$('#side-search').addEventListener('input', e => { sideQuery = e.target.value; renderSide(); });
+$('#side-refresh').addEventListener('click', () => refreshList().catch(() => {}));
+$('#side-follow').addEventListener('change', e => { $('#live-auto').checked = e.target.checked; });
 
 /* ---------- sample run (made up) ---------- */
 function makeSample() {
@@ -1090,6 +1331,7 @@ async function loadLiveRate(force) {
 /* ---------- boot ---------- */
 renderPrices();
 try { const tab = localStorage.getItem('trace-ledger-tab'); if (tab) switchTab(tab); } catch {}
+setMode(store.get('trace-ledger-mode') === 'charts' ? 'charts' : 'chat');
 load(makeSample(), 'sample');
 if (location.protocol.startsWith('http') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
   initLive();
