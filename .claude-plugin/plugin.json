@@ -1,7 +1,7 @@
 {
   "name": "trace-ledger",
   "displayName": "Trace Ledger",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A cost debugger for Claude Code: see how each session ran, step by step. Every model call, helper agent and tool, how much context each step read, cache rebuilds, and estimated cost in USD or INR. Runs locally.",
   "author": {
     "name": "Jai-Ds",

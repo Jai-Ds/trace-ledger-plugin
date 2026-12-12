@@ -67,8 +67,46 @@ function firstPrompt(file, mtime) {
   return found;
 }
 
+// A typed message from the person (not a tool result, command wrapper or helper turn).
+function promptText(r) {
+  if (r.type !== 'user' || r.isMeta || r.isSidechain || r.isCompactSummary) return '';
+  const c = r.message && r.message.content;
+  const t = typeof c === 'string' ? c : Array.isArray(c) && !c.some((b) => b && b.type === 'tool_result') ? c.filter((b) => b && b.type === 'text').map((b) => b.text).join(' ') : '';
+  return t && t.trim() && !t.trim().startsWith('<') ? t.trim().replace(/\s+/g, ' ').slice(0, 160) : '';
+}
+
+// Read the end of a session file: the latest message, when the session was last active (from the
+// log's own timestamps, because file times change when an app merely opens old sessions) and its folder.
+const tailCache = new Map();
+function tailInfo(file, size, mtime) {
+  const key = file + ':' + size + ':' + mtime;
+  if (tailCache.has(key)) return tailCache.get(key);
+  const info = { lastPrompt: '', lastActive: null, cwd: '' };
+  try {
+    const len = Math.min(size, 2 * 1024 * 1024);
+    const fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len); fs.closeSync(fd);
+    const lines = buf.toString('utf8').split('\n');
+    if (len < size) lines.shift(); // first line is cut off
+    for (let i = lines.length - 1; i >= 0 && !(info.lastPrompt && info.lastActive && info.cwd); i--) {
+      if (!lines[i].trim()) continue;
+      let r; try { r = JSON.parse(lines[i]); } catch { continue; }
+      if (!info.lastActive && r.timestamp && (r.type === 'user' || r.type === 'assistant')) { const ts = Date.parse(r.timestamp); if (Number.isFinite(ts)) info.lastActive = ts; }
+      if (!info.cwd && typeof r.cwd === 'string') info.cwd = r.cwd;
+      if (!info.lastPrompt) info.lastPrompt = promptText(r);
+    }
+  } catch { /* unreadable */ }
+  if (tailCache.size > 2000) tailCache.clear();
+  tailCache.set(key, info);
+  return info;
+}
+
+const folderName = (cwd) => String(cwd || '').split(/[\\/]/).filter(Boolean).pop() || '';
+
 function listSessions() {
   const out = [];
+  const archiveRoot = path.resolve(ARCHIVE);
   const walk = (dir, depth) => {
     let entries = [];
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
@@ -76,16 +114,26 @@ function listSessions() {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) { if (depth < 2 && e.name !== 'subagents' && e.name !== 'tool-results') walk(p, depth + 1); continue; }
       if (!e.name.endsWith('.jsonl')) continue;
+      const archived = p.startsWith(archiveRoot);
+      if (archived && e.name.startsWith('agent-')) continue; // helper files of an archived run load with it
       let st; try { st = fs.statSync(p); } catch { continue; }
       let label = '';
-      try { const meta = JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8')); label = meta.label || ''; } catch { /* not an archived run */ }
-      const archived = p.startsWith(path.resolve(ARCHIVE));
-      const project = archived ? 'archived run' : path.basename(dir).replace(/^-+/, '').split('-').filter(Boolean).slice(-2).join('/') || path.basename(dir);
-      out.push({ file: p, project, label, size: st.size, mtime: st.mtimeMs, firstPrompt: firstPrompt(p, st.mtimeMs), archived });
+      if (archived) { try { label = JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8')).label || ''; } catch { /* no summary */ } }
+      const t = tailInfo(p, st.size, st.mtimeMs);
+      const project = folderName(t.cwd) || path.basename(dir).replace(/^-+/, '').split('-').filter(Boolean).slice(-2).join('/') || path.basename(dir);
+      const first = firstPrompt(p, st.mtimeMs);
+      out.push({ file: p, id: path.basename(p, '.jsonl'), project, label, size: st.size, mtime: st.mtimeMs,
+        lastActive: t.lastActive || st.mtimeMs, firstPrompt: first, lastPrompt: t.lastPrompt || first, archived });
     }
   };
   for (const r of ROOTS) walk(r, 0);
-  return out.sort((a, b) => b.mtime - a.mtime).slice(0, 300);
+  // Show each session once: the live file if Claude Code still has it, otherwise its newest archived copy.
+  const best = new Map();
+  for (const s of out) {
+    const cur = best.get(s.id);
+    if (!cur || (cur.archived && !s.archived) || (cur.archived === s.archived && s.size > cur.size)) best.set(s.id, s);
+  }
+  return [...best.values()].sort((a, b) => b.lastActive - a.lastActive).slice(0, 300);
 }
 
 function readSession(file) {

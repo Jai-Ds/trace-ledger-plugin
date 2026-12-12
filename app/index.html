@@ -962,7 +962,12 @@ async function api(path) { const ctl = new AbortController(); const t = setTimeo
 async function refreshList() {
   liveSessions = await api('api/sessions');
   const sel = $('#live-select'), cur = liveFile;
-  sel.innerHTML = liveSessions.map(s => `<option value="${esc(s.file)}">${esc(new Date(s.mtime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))} · ${esc(s.label || s.project)} · ${esc(clip(s.firstPrompt || '(no message yet)', 70))} · ${fmtK(s.size / 1)}B</option>`).join('');
+  const when = ts => new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  sel.innerHTML = liveSessions.map(s => {
+    const last = s.lastPrompt || s.firstPrompt || '(no message yet)';
+    const started = s.firstPrompt && s.firstPrompt !== last ? ` · started with: ${clip(s.firstPrompt, 40)}` : '';
+    return `<option value="${esc(s.file)}" title="${esc('Latest message: ' + last + (s.firstPrompt ? '\nFirst message: ' + s.firstPrompt : ''))}">${esc(when(s.lastActive || s.mtime))} · ${esc(s.label || s.project)}${s.archived ? ' (archived)' : ''} · ${esc(clip(last, 70))}${esc(started)} · ${fmtK(s.size / 1)}B</option>`;
+  }).join('');
   if (cur && liveSessions.some(s => s.file === cur)) sel.value = cur;
 }
 async function loadLive(file, how) {
